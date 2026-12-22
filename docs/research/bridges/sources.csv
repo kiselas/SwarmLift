@@ -1,0 +1,76 @@
+label,url,arxiv,sections,reading,prior_by_arxiv
+"Shannon, A Mathematical Theory of Communication, 1948",https://marco-dalai.unibs.it/teach/IT/shannon_1948.pdf,,information,sections,unknown
+"Jiao и др., Justification of Logarithmic Loss via the Benefit of Side Information",https://arxiv.org/pdf/1403.4679,1403.4679,information,sections,absent
+"Krause и Guestrin, Near-optimal Nonmyopic Value of Information, 2005",https://arxiv.org/pdf/1207.1394,1207.1394,information,sections,absent
+"Matějka и McKay, Rational Inattention to Discrete Choices",https://www.bu.edu/econ/files/2014/05/McKay-Rational-Inattention-to-Discrete-Choices-January-2013.pdf,,information,sections,unknown
+"Expected Value of Communication for Planning in Ad Hoc Teamwork, 2021",https://arxiv.org/pdf/2103.01171,2103.01171,information,sections,absent
+Value of Information: A Framework for Human–Agent Communication,https://arxiv.org/html/2601.06407v1,2601.06407,information,sections,absent
+Inference-Time Budget Control for LLM Search Agents,https://arxiv.org/html/2605.05701v1,2605.05701,information,sections,absent
+Copies or Sources?,https://arxiv.org/html/2610.06192v1,2610.06192,information,sections,papers
+What Must LLM Agents Communicate?,https://arxiv.org/html/2611.33318v1,2611.33318,information precedents,sections,absent
+State-dependent error correlations shape voting thresholds,https://arxiv.org/html/2607.23931v1,2607.23931,information,sections,absent
+When Does Combining Language Models Help?,https://arxiv.org/abs/2606.27288,2606.27288,information,abstract,papers
+"Chow, On Optimum Recognition Error and Reject Tradeoff, 1970",https://research.ibm.com/publications/on-optimum-recognition-error-and-reject-tradeoff,,decisions,abstract,unknown
+"Hay и др., Selecting Computations, 2012",https://aima.cs.berkeley.edu/~russell/papers/uai12-meta.pdf,1207.5879,decisions economics,sections,absent
+"Klenske и Hennig, Dual Control for Approximate Bayesian Reinforcement Learning, 2016",https://jmlr.org/papers/volume17/15-162/15-162.pdf,,decisions,sections,unknown
+"Mozannar и Sontag, Consistent Estimators for Learning to Defer to an Expert, 2020",https://proceedings.mlr.press/v119/mozannar20b/mozannar20b.pdf,,decisions,sections,unknown
+"Rational Metareasoning for Large Language Models, 2024",https://arxiv.org/pdf/2410.05563v3,2410.05563,decisions,sections,absent
+"Calibration Is Not Control, 2026",https://arxiv.org/html/2606.21399v2,2606.21399,decisions,sections,absent
+"To Defer or Not to Defer?, 2026",https://arxiv.org/html/2610.15128v1,2610.15128,decisions,sections,absent
+"Too Much of the Same, 2026",https://arxiv.org/html/2608.28050v1,2608.28050,decisions,sections,absent
+"Dudík, Langford и Li, Doubly Robust Policy Evaluation and Learning, 2011",https://icml.cc/2011/papers/554_icmlpaper.pdf,,decisions,sections,unknown
+"Jiang и Li, Doubly Robust Off-policy Value Evaluation for Reinforcement Learning, 2016",https://proceedings.mlr.press/v48/jiang16.pdf,,decisions,sections,unknown
+"Sachdeva и др., Off-policy Bandits with Deficient Support, 2020",https://arxiv.org/pdf/2006.09438,2006.09438,decisions,sections,absent
+"Causal LLM Routing, 2025",https://arxiv.org/html/2505.16037v2,2505.16037,decisions,sections,papers
+"Skolicki и De Jong, 2005",https://doi.org/10.1145/1068009.1068219,,islands,abstract,unknown
+"Mambrini и Sudholt, 2015",https://doi.org/10.1162/EVCO_a_00153,,islands,abstract,unknown
+"Lissovoi и Witt, 2018",https://doi.org/10.1007/s00453-017-0377-2,,islands,sections,unknown
+"FunSearch, Romera-Paredes и др., 2023, Methods",https://www.nature.com/articles/s41586-023-06924-6,,islands,sections,unknown
+"AlphaEvolve, 2025, описание системы",https://arxiv.org/html/2506.13131v1,2506.13131,islands,sections,absent
+"LEVI, 2026, рис. 4",https://arxiv.org/html/2605.09764v1,2605.09764,islands,sections,absent
+"HoliDivEvolve, 2026, табл. 5 и прил. C",https://arxiv.org/html/2610.38407v2,2610.38407,islands precedents,sections,absent
+"CoCoEvo, 2025",https://arxiv.org/abs/2502.10802v2,2502.10802,islands,abstract,absent
+"Agent-CoEvo, 2026, табл. 4",https://arxiv.org/html/2604.04580v1,2604.04580,islands precedents,sections,absent
+"Investigating Test Overfitting on SWE-bench, 2025, v3 2026, §§4.1–4.2",https://arxiv.org/html/2511.16858v3,2511.16858,islands,sections,absent
+"On the risk of coding before testing, 2026",https://arxiv.org/html/2607.05139v1,2607.05139,islands,sections,papers
+"Auditing and Decomposing Feedback-Driven Evolution, 2026, табл. 9–10",https://arxiv.org/html/2608.19626v1,2608.19626,islands precedents,sections,findings
+"Russell и Wefald, Principles of Metareasoning, 1991",https://www.sciencedirect.com/science/article/pii/000437029190015C,,economics,abstract,unknown
+"Van Mieghem, Dynamic Scheduling with Convex Delay Costs, 1995",https://www.kellogg.northwestern.edu/faculty/VanMieghem/htm/gcmu0.pdf,,economics,sections,unknown
+"Talluri и van Ryzin, An Analysis of Bid-Price Controls for Network Revenue Management, 1998",https://business.columbia.edu/sites/default/files-efs/pubfiles/3933/network_revenue_management.pdf,,economics,sections,unknown
+"Badanidiyuru, Kleinberg и Slivkins, Bandits with Knapsacks, 2013",https://arxiv.org/abs/1305.2545,1305.2545,economics,abstract,absent
+"Online Allocation with Replenishable Budgets, 2024",https://arxiv.org/html/2401.04340v1,2401.04340,economics,sections,absent
+"WISERouter, 2026",https://arxiv.org/html/2607.23765v1,2607.23765,economics,sections,papers
+"PBShareRouter, Who Gets the Better Model?, 2026",https://arxiv.org/html/2612.18560v1,2612.18560,economics,sections,papers
+"Drift-Aware LLM Routing with Sparse Contexts and Shared Budgets, 2026",https://arxiv.org/abs/2609.00662,2609.00662,economics,abstract,papers
+"Whose turn is it?, 2026",https://arxiv.org/html/2610.19292v1,2610.19292,economics,sections,absent
+"Context Has a Price, 2026",https://arxiv.org/html/2611.22238v1,2611.22238,economics,sections,absent
+"SaveRouter, Routing Should Pay for Itself, 2026",https://arxiv.org/html/2609.37402v1,2609.37402,economics,sections,findings
+"Stasser и Titus, 1985, табл. 3",https://www.uni-muenster.de/imperia/md/content/psyifp/aeechterhoff/vorlesungkommunikation/stasser_titus_unsharedinfogroupdisc_jpsp1985.pdf#page=7,,organizations,sections,unknown
+"Stasser, Stewart и Wittenbaum, 1995",https://doi.org/10.1006/jesp.1995.1012,,organizations,abstract,unknown
+"Schulz-Hardt и др., 2006",https://pubmed.ncbi.nlm.nih.gov/17144766/,,organizations,abstract,unknown
+"Lu, Yuan и McLeod, 2012",https://pubmed.ncbi.nlm.nih.gov/21896790/,,organizations,abstract,unknown
+"Lorenz и др., 2011, Results",https://pmc.ncbi.nlm.nih.gov/articles/PMC3107299/,,organizations,sections,unknown
+"Becker, Brackbill и Centola, 2017, рис. 1",https://pmc.ncbi.nlm.nih.gov/articles/PMC5495222/,,organizations,sections,unknown
+"Woolley и др., 2010",https://pubmed.ncbi.nlm.nih.gov/20929725/,,organizations,abstract,unknown
+"Bates и Gupta, 2017",https://www.sciencedirect.com/science/article/pii/S0160289616303282,,organizations,abstract,unknown
+"Credé и Howardson, 2017",https://pubmed.ncbi.nlm.nih.gov/29016184/,,organizations,abstract,unknown
+"Rowe, Hattie и Hester, 2021",https://pubmed.ncbi.nlm.nih.gov/33813669/,,organizations,abstract,unknown
+"Li, Naito и Shirado, ICML 2026, HiddenBench",https://proceedings.mlr.press/v306/li26ej.html,2505.11556,organizations,sections,absent
+"Recursive Collective Intelligence, 2026, §§5.2–5.3",https://arxiv.org/html/2611.32606v1,2611.32606,organizations,sections,findings
+When Should AI Agents Ask?,https://arxiv.org/html/2610.41129,2610.41129,precedents,sections,absent
+REVOIR,https://arxiv.org/abs/2609.37588,2609.37588,precedents,abstract,absent
+Ask or Assume?,https://arxiv.org/html/2603.26233,2603.26233,precedents,sections,absent
+"Ask Early, Ask Late, Ask Right",https://arxiv.org/html/2605.07937,2605.07937,precedents,sections,absent
+Epistemic Sybil Resistance,https://arxiv.org/html/2609.01873,2609.01873,precedents,sections,absent
+AsynCodeBench,https://arxiv.org/abs/2609.32662,2609.32662,precedents,abstract,absent
+"Stale, табл. 2",https://arxiv.org/html/2609.25396,2609.25396,precedents,sections,absent
+When Agents Coordinate,https://arxiv.org/abs/2608.16801,2608.16801,precedents,abstract,absent
+PAIR-Bench,https://arxiv.org/abs/2607.01360,2607.01360,precedents,abstract,absent
+"Agent-Generated Tests, табл. VIII",https://arxiv.org/html/2602.07900,2602.07900,precedents,sections,papers
+"Planning Ahead Under Rate Limits, §9",https://arxiv.org/html/2611.40366,2611.40366,precedents,sections,absent
+Experimental Settings in Program Repair,https://arxiv.org/abs/2609.17993,2609.17993,precedents,abstract,absent
+"Zeller и Hildebrandt, 2002",https://www.cs.purdue.edu/homes/xyzhang/fall07/Papers/delta-debugging.pdf,,precedents,sections,unknown
+"Learn2Fix, 2020",https://arxiv.org/abs/1912.07758,1912.07758,precedents,abstract,absent
+"TiCoder, 2024",https://arxiv.org/abs/2404.10100,2404.10100,precedents,abstract,absent
+"Oracle-guided Program Selection, 2024",https://abhikrc.com/pdf/ISSTA24_Oracle_Guided.pdf,,precedents,sections,unknown
+Verification Trap,https://arxiv.org/abs/2610.05170,2610.05170,precedents,abstract,absent
