@@ -1,0 +1,55 @@
+id,label,url,arxiv,reading,locations,prior_by_arxiv
+R01,"First Come First Served, 2022",https://arxiv.org/abs/2208.04259,2208.04259,abstract,disagreement#1,absent
+R02,"Moon и др., Don’t Judge Code by Its Cover, 2026, табл. 2",https://aclanthology.org/2026.findings-eacl.70.pdf#page=6,,sections,disagreement#2,unknown
+R03,"Verification Trap, 2026, табл. S11–S12",https://arxiv.org/html/2610.05170v1,2610.05170,sections,disagreement#3,bridges
+R04,"Do Learned Correctness Evaluators Improve Cross-Generator Code Selection?, 2026, §§III–VI",https://arxiv.org/html/2612.31789v1,2612.31789,sections,disagreement#4,absent
+R05,"PatchFusion, 2026, табл. IV–V и разбор ошибок",https://arxiv.org/html/2607.01597v1,2607.01597,sections,disagreement#5 selection#2,absent
+R06,"Most LLM Conformity Needs No Speaker, 2026, рис. 1 и таблицы условий",https://arxiv.org/html/2607.05545v2,2607.05545,sections,disagreement#6,absent
+R07,"Anchoring Bias in LLM-as-a-Judge, 2026, §7.2",https://arxiv.org/html/2608.25869v1,2608.25869,sections,disagreement#7,papers findings
+R08,"When Order Matters, 2026, табл. 1",https://arxiv.org/html/2609.38964v1,2609.38964,sections,disagreement#8,papers
+R09,"Judging the Judges, 2024, редакция 2025, §4 и прил. D",https://arxiv.org/html/2406.07791v9,2406.07791,sections,disagreement#9,absent
+R10,"Bias Control and Injection, 2026, §6.3",https://arxiv.org/html/2610.21290v1,2610.21290,sections,disagreement#10,absent
+R11,"Minority Sentinel, 2026, табл. 3 и анализ порогов",https://arxiv.org/html/2606.29270v1,2606.29270,sections,disagreement#11,absent
+R12,"DISSENT, 2026, табл. 1–2 и §4",https://arxiv.org/html/2612.03780v1,2612.03780,sections,disagreement#12,absent
+R13,"SWE-Gym, 2024",https://arxiv.org/html/2412.21139v2,2412.21139,sections,selection#1,absent
+R14,"TestGRAD, 2026",https://arxiv.org/html/2610.10242v1,2610.10242,sections,selection#3,absent
+R15,"TestPrune, 2025",https://arxiv.org/html/2510.18270v2,2510.18270,sections,selection#4,absent
+R16,"Abstain and Validate, 2025",https://arxiv.org/html/2510.03217v2,2510.03217,sections,selection#5,absent
+R17,"Validation Evidence in LLM Repair Agents, 2026",https://arxiv.org/html/2607.28871v1,2607.28871,sections,selection#6,absent
+R18,"PatchDiff, 2025",https://arxiv.org/html/2503.15223v2,2503.15223,sections,selection#7,absent
+R19,"PROBE, 2026",https://arxiv.org/html/2604.01518v2,2604.01518,sections,selection#8,absent
+R20,"SWE-Gate, 2026",https://arxiv.org/html/2609.04167v1,2609.04167,sections,selection#9,papers
+R21,"Not All Correct Fixes Run Alike, 2026",https://arxiv.org/html/2610.13563v1,2610.13563,sections,selection#10,absent
+R22,"Merged, Not Measured, 2026",https://arxiv.org/html/2609.37985v1,2609.37985,sections,selection#11,absent
+R23,Continue or Restart?,https://arxiv.org/html/2610.35971v1,2610.35971,sections,recovery#1,papers
+R24,Disentangling Task Difficulty from Run-Level Failure,https://arxiv.org/html/2610.05572v1,2610.05572,sections,recovery#2,papers findings
+R25,"Fail-Fast, Restart-Smart",https://arxiv.org/html/2608.03222v1,2608.03222,sections,recovery#3,absent
+R26,SWE-Residual,https://arxiv.org/html/2610.25899v1,2610.25899,sections,recovery#4,absent
+R27,PAUSE,https://arxiv.org/html/2610.29870v1,2610.29870,sections,recovery#5,absent
+R28,SWE-Replay,https://arxiv.org/html/2601.22129v2,2601.22129,sections,recovery#6,papers findings
+R29,"Done, But Still Working",https://arxiv.org/html/2611.22901v1,2611.22901,sections,recovery#7,absent
+R30,SWE-Search,https://arxiv.org/html/2410.20285v1,2410.20285,sections,recovery#8,absent
+R31,Satori-SWE,https://arxiv.org/html/2505.23604v1,2505.23604,sections,recovery#9,absent
+R32,"When Can Agents Safely Checkpoint, Fork, Restore, and Merge?",https://arxiv.org/abs/2608.22928v1,2608.22928,abstract,recovery#10,absent
+R33,Scaling Test-Time Compute for Agentic Coding,https://arxiv.org/html/2604.16529v1,2604.16529,sections,recovery#11,papers findings
+R34,SE-Agent,https://arxiv.org/abs/2508.02085v1,2508.02085,abstract,recovery#12,absent
+R35,"SWE-ContextBench, табл. 4",https://arxiv.org/html/2602.08316v3,2602.08316,sections,memory#1,absent
+R36,"VibeMemBench, §4, прил. J",https://arxiv.org/html/2609.23570,2609.23570,sections,memory#2,absent
+R37,"MemDev-Bench, табл. 2–3",https://arxiv.org/html/2610.27524,2610.27524,sections,memory#3,papers
+R38,"Same Stale Fact, Different Carrier, §§3–4",https://arxiv.org/html/2612.33355,2612.33355,sections,memory#4,absent
+R39,Repo2Skill-Evo,https://arxiv.org/html/2608.21964,2608.21964,sections,memory#5,absent
+R40,Evaluating AGENTS.md,https://arxiv.org/abs/2602.11988v3,2602.11988,abstract,memory#6,papers findings
+R41,PATH-Bench,https://arxiv.org/abs/2608.01149v2,2608.01149,abstract,memory#7,absent
+R42,Experience-Following Behavior,https://arxiv.org/abs/2505.16067v2,2505.16067,abstract,memory#8,absent
+R43,EnvPilot,https://arxiv.org/abs/2609.07357,2609.07357,abstract,memory#9,absent
+R44,"Developers as Managers of AI Agents, рис. 2",https://arxiv.org/html/2610.33588,2610.33588,sections,attention#1,absent
+R45,"ParallelPilot, §7.1 и ограничения",https://arxiv.org/html/2609.33113,2609.33113,sections,attention#2,absent
+R46,Task Interruption in Software Development Projects,https://arxiv.org/abs/1805.05508,1805.05508,abstract,attention#3,absent
+R47,Programmers Are Poor and Overconfident Judges,https://arxiv.org/html/2607.08885,2607.08885,sections,attention#4,absent
+R48,"Explainable AI in Code Review, раздел результатов",https://arxiv.org/html/2607.24601,2607.24601,sections,attention#5,absent
+R49,"Same Scrutiny, More Time",https://arxiv.org/abs/2606.26505,2606.26505,abstract,attention#6,absent
+R50,"From Delegation to Action Approval, вывод 3",https://arxiv.org/html/2611.10058,2611.10058,sections,attention#7,absent
+R51,Let the Agent Do It?,https://arxiv.org/abs/2610.06047,2610.06047,abstract,attention#8,absent
+R52,Does AI Code Review Lead to Code Changes?,https://arxiv.org/abs/2508.18771,2508.18771,abstract,attention#9,absent
+R53,Human-AI Synergy in Agentic Code Review,https://arxiv.org/abs/2603.15911,2603.15911,abstract,attention#10,absent
+R54,Developer Responses to Agent-Generated Code Review Comments,https://arxiv.org/abs/2607.21997,2607.21997,abstract,attention#11,absent
