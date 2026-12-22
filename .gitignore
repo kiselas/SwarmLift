@@ -1,0 +1,6 @@
+.work/
+.codegraph/
+__pycache__/
+*.pyc
+.venv/
+.env
