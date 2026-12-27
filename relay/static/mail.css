@@ -25,3 +25,31 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.nav{flex
 .limits{grid-template-columns:1fr 1fr}.limits label:last-child{grid-column:span 2}}
 @media(max-width:370px){.nav .ico{display:none}.fleetTop .btn{font-size:13px}.panel .grow{flex-basis:100%}}
 @media(max-width:480px){.meter .row{flex-wrap:wrap;gap:3px}.meters{gap:8px}.meter{font-size:13px;padding:8px}}
+
+/* Keep the inbox, its scroll position and a composed message separate from polling. */
+.content:has(#pulse){grid-template-rows:auto auto minmax(0,1fr)}
+#pulse{background:#edf3ee;border-bottom:1px solid #d5dfd9;padding:10px 30px 12px;min-width:0}
+.pulseTop,.pulseLabel,.pulseLine{display:flex;align-items:center;gap:10px}
+.pulseTop{padding:0;width:100%;color:#385b58;font-size:13px;font-variant-numeric:tabular-nums}
+.pulseLabel{color:#174c46;font-weight:650;font-size:14px;gap:7px}
+.pulseArrow{margin-left:auto;font-size:18px;line-height:20px}
+.pulseCards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
+.pulseCards:not(:empty){margin-top:8px}
+.pulseCard{flex:1 0 min(318px,100%);background:white;min-width:0;max-width:510px;border-radius:11px;padding:9px 13px;border:1px solid #d7e3dc;scroll-snap-align:start;--signal:#8b521c}
+.pulseCard.ok{--signal:#096952}.pulseCard.work{--signal:#275ba2}
+.pulseLine{justify-content:space-between;font-size:13px;line-height:1.55}
+.pulseLine>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pulseLine strong{font-size:15px}.pulseLine span{max-width:45%;color:#465f61}
+.pulseLine b{color:var(--signal);font-weight:600}
+.pulseLine b::before{content:"";display:inline-block;width:7px;height:7px;margin:0 6px 1px 0;background:currentColor;border-radius:50%}
+.pulseLine time,.pulseMetrics{font:12px/1.6 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#4c6466}
+.pulseLine time{flex-shrink:0}.pulseMetrics{margin-top:3px}
+@media(max-width:900px){#pulse{padding:9px 15px}.pulseCard{flex-basis:min(295px,100%)}}
+@media(max-width:740px){
+ #pulse{padding:7px 12px 9px}.pulseTop{flex-wrap:wrap;gap:3px 8px;font-size:12px}
+ .pulseLabel{font-size:13px}.pulseCard{padding:6px 10px;flex-basis:min(304px,93%)}
+ .pulseCards:not(:empty){margin-top:6px}.pulseMetrics{margin-top:1px}
+ .content:has(.workspace.opened) .pulseCards{display:none}
+}
+@media(max-width:500px){#counts{order:3;width:100%}}
+@media(max-height:555px){.pulseCards{display:none}}

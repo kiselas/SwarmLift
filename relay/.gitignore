@@ -4,3 +4,8 @@
 data/
 *.new
 chat.zip
+
+node_modules/
+inbox-*.png
+*.sqlite*
+*.key

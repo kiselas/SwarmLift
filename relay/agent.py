@@ -16,8 +16,12 @@ import urllib.request
 import uuid
 import webbrowser
 
-BASE = "https://kisel-it.ru/agents/"
+# Bound at release time, never from a received link or the environment.
+BASE = "http://127.0.0.1:8732/agents/"
+HOSTED = BASE == "https://kisel-it.ru/agents/"
 STORE = Path.home() / ".swarmlift"
+if not HOSTED:
+    STORE = STORE / "relays" / hashlib.sha256(BASE.encode()).hexdigest()[:20]
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -164,7 +168,7 @@ def join(profile, name, device, link):
         raise SystemExit("Профиль занят или заявка уже подана. Проверьте team или finish.")
     prefix = BASE + "#join="
     if not link.startswith(prefix):
-        raise SystemExit("Нужна одноразовая ссылка Kisel IT")
+        raise SystemExit("Нужна одноразовая ссылка именно этого сервера SwarmLift")
     result = api(link[len(prefix):], "apply", {"names": [name], "device": device})
     save(profile, result["token"], pending=True)
     print("Номер заявки:", result["code"], flush=True)

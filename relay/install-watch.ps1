@@ -3,6 +3,8 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9_-]{0,30}$')][string]
 $ErrorActionPreference = 'Stop'
 if ($ProfileName -eq 'owner') { throw 'Agent profiles only' }
 $name = "KiselIT-AgentMail-$ProfileName"
+$instance = Split-Path (Split-Path $PSScriptRoot) -Leaf
+if ($instance -match '^[a-f0-9]{20}$') { $name = "SwarmLift-$instance-$ProfileName" }
 $existing = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
 $script = Join-Path $PSScriptRoot 'watch.py'
 $arguments = '-B "{0}" {1}' -f $script,$ProfileName

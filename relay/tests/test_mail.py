@@ -10,6 +10,9 @@ import server
 
 class MailTest(unittest.TestCase):
     def setUp(self):
+        portal = patch("server.PORTAL_ENABLED", True)
+        portal.start()
+        self.addCleanup(portal.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         server.DB = Path(tmp.name) / "mail.sqlite"
@@ -182,6 +185,16 @@ class MailTest(unittest.TestCase):
                                    headers={"Authorization": "Portal", "Origin": server.ORIGIN})
             self.assertEqual(res.status_code, 503)
         self.assertFalse(list(server.DB.parent.glob("team_*")))
+
+    def test_private_pulse(self):
+        self.assertEqual(self.client.get("/agents/api/state?view=pulse").status_code, 401)
+        a,b = [self.portal(i, "workspace", {})["scope"] for i in (1,2)]
+        self.portal(1, "state?view=pulse", scope=b, code=401)
+        self.assertEqual(self.portal(1, "state?view=pulse", scope=a)["devices"], [])
+        with patch("server.PORTAL_ENABLED",False):
+            self.portal(1, "workspace", {}, code=403)
+            self.assertFalse(self.api(self.owner,"state")["canLink"])
+            self.assertEqual(self.api(self.owner,"state?view=pulse")["fleet"]["jobs"], [])
 
     def test_load_reports(self):
         load = dict(cpu_pct=0, gpu_pct=100, ram_pct=50, ram_free_mib=1024, disk_free_mib=0, plugged=False)

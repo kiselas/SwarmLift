@@ -133,7 +133,7 @@ def mount(app, api, query, one, many, devices, admin, number, now):
         eligible = [d for d in rows if not reason(d, job, busy)]
         return max(eligible, key=lambda d: score(d["policy"], d["specs"]["telemetry"]), default=None)
 
-    def overview(rows):
+    def overview(rows, *, pulse=False):
         decorate(rows)
         result = dict(presets=PRESETS, jobs=[], paused=False, can_submit=bool(g.user["owner"]),
                       connection=g.user["id"] if not g.user["owner"] else None)
@@ -151,6 +151,11 @@ def mount(app, api, query, one, many, devices, admin, number, now):
             if (d["approved"] and d["connection"] == g.user["id"] and d["policy"]["submit"]
                     and one("SELECT 1 FROM access WHERE id=? AND digest=?", g.user["id"], g.secret)):
                 result["can_submit"] = True
+        if pulse:
+            # No task payloads, results, history or per-job eligibility scans on the inbox timer.
+            result["jobs"] = many("SELECT id,kind,status,machine FROM jobs "
+                                  "WHERE status='queued' OR (status='running' AND expires>?) ORDER BY id", now())
+            return result
         jobs = many(f"""SELECT id,kind,source,priority,created,status,machine,expires,attempts,result,parent,review
                     FROM jobs ORDER BY status IN {ACTIVE} DESC,id DESC LIMIT 60""")
         # Never load the private snapshots just to label the public queue.

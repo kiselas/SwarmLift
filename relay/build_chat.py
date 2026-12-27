@@ -3,8 +3,16 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-with ZipFile(ROOT / "chat.zip", "w") as archive:
-    for name in ("agent.py", "watch.py", "install-watch.ps1", "mail_mcp.py", "setup_chat.py",
+CLIENT = ("agent.py", "watch.py", "install-watch.ps1", "mail_mcp.py", "setup_chat.py",
                  "monitor.py", "capabilities.py", "prepare_env.py", "fleet.py", "worker.py",
-                 "connect_device.py", "connect-device.cmd", "connect-claude.cmd", "collab.py", "teamwork.py","DEVICES.md","TEAMWORK.md"):
-        archive.writestr(ZipInfo(name), (ROOT / name).read_bytes(), compress_type=ZIP_DEFLATED)
+                 "connect_device.py", "connect-device.cmd", "connect-claude.cmd", "collab.py", "teamwork.py","DEVICES.md","TEAMWORK.md")
+
+def bundle(dest, agent):
+    with ZipFile(dest, "w") as archive:
+        for name in CLIENT:
+            data = agent if name == "agent.py" else (ROOT / name).read_bytes()
+            archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+
+
+if __name__ == "__main__":
+    bundle(ROOT / "chat.zip", (ROOT / "agent.py").read_bytes())

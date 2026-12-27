@@ -92,7 +92,7 @@ def initialize():
     db.execute("BEGIN IMMEDIATE")
     if db.execute("SELECT 1 FROM seats").fetchone():
         raise SystemExit("Already initialized")
-    for name in ("Kisel", "Codex", "Claude"):
+    for name in ("Kisel" if PORTAL_ENABLED else "Owner", "Codex", "Claude"):
         db.execute("INSERT INTO seats(name,slug,title) VALUES(?,?,?)",
                    (name, name.casefold(), "Участник"))
     for seat, value in enumerate(values, 1):
@@ -170,9 +170,12 @@ def denied():
 # trust an account ID, role, email or database path supplied by a client.
 workspace_lock = Lock()
 ORIGIN = "https://kisel-it.ru"
+PORTAL_ENABLED = (ROOT / "kisel-portal.enabled").is_file()
 
 
 def portal_identity():
+    if not PORTAL_ENABLED:
+        abort(403)
     if request.method == "POST" and request.headers.get("Origin") != ORIGIN:
         abort(403)
     session = request.cookies.get("session", "")
@@ -513,6 +516,18 @@ fleet_overview, queue_hint = dispatcher.mount(app, API, query, one, many, device
 
 @app.get(API + "/state")
 def state():
+    if request.args.get("view") == "pulse":
+        rows = devices()
+        fleet = fleet_overview(rows, pulse=True)
+        for row in rows:
+            specs = row["specs"] or {}
+            report = specs.get("telemetry")
+            row["specs"] = {"telemetry": {k: report[k] for k in ("fresh", "load", "claude_ready", "coordinator")
+                                          if k in report}} if report else {}
+            row["policy"] = {k: row["policy"][k] for k in ("role", "paused")}
+            row.pop("revision", None)
+        return dict(server_time=now(), devices=rows, fleet=dict(paused=fleet["paused"], jobs=fleet["jobs"]),
+                    seats=many("SELECT id,name FROM seats ORDER BY id"))
     result = dict(me=g.me, owner=bool(g.user["owner"]), device=g.user["device"],
                   seats=many("SELECT id,name,title,parent FROM seats ORDER BY id"),
                   unread=one("SELECT count(*) FROM messages WHERE recipient=? AND read IS NULL", g.me)[0])
@@ -521,7 +536,7 @@ def state():
         result["fleet"] = fleet_overview(result["devices"])
     result["server_time"] = now()
     if g.user["owner"]:
-        result["canLink"] = not g.scope and not g.get("portal") and not binding().exists()
+        result["canLink"] = PORTAL_ENABLED and not g.scope and not g.get("portal") and not binding().exists()
         result["access"] = many("SELECT id,seat,device,owner,created,seen FROM access "
                                 "WHERE revoked IS NULL ORDER BY id DESC")
         result["applications"] = many("SELECT id,status,device,names,code,expires FROM applications "

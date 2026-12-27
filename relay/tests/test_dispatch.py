@@ -35,6 +35,28 @@ class DispatchTest(unittest.TestCase):
         return dict(kind=kind, source="test/project" if kind in fleet.CODE else "",
                     priority=1, review=False, nonce=nonce) | kw
 
+    def test_pulse_omits_private_payloads_and_expires(self):
+        self.onboard()
+        def pulse():
+            return self.api(self.owner, "state?view=pulse")
+        self.api(self.owner, "jobs", self.job())
+        snapshot = pulse()
+        self.assertEqual(set(snapshot), {"server_time", "seats", "devices", "fleet"})
+        row = snapshot["devices"][0]
+        self.assertEqual(row["availability"]["inventory"],"ready")
+        self.assertEqual(set(row["specs"]["telemetry"]), {"load","fresh","coordinator","claude_ready"})
+        self.assertNotIn("test/project",json.dumps(snapshot))
+        self.assertEqual(snapshot["fleet"]["jobs"][0]["status"],"queued")
+        job = self.api(self.codex,"job-pull",{})
+        current = pulse()
+        self.assertTrue(current["devices"][0]["busy"])
+        self.assertEqual(current["fleet"]["jobs"],[dict(kind="inventory",id=job["id"],
+                                                       machine="a"*32,status="running")])
+        with patch("server.now",return_value=server.now()+200):
+            expired=pulse()
+        self.assertEqual(expired["fleet"]["jobs"],[])
+        self.assertNotIn("load",expired["devices"][0]["specs"]["telemetry"])
+
     def test_owner_only_rules_and_revocation(self):
         p = self.policy(2,"a"*32,"primary")
         self.api(self.owner,"device-policy",p,409)

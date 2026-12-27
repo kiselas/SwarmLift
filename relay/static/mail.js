@@ -16,7 +16,9 @@ const btn = (label, action, cls='', glyph='') => '<button type="button" class="b
 const input = (label,name,value='',len=48) => '<label>'+esc(label)+'<input required maxlength="'+len+'" name="'+name+'" value="'+esc(value)+'"></label>';
 const submit = label => '<div class="err" role="alert"></div><button class="btn main" type="submit">'+label+'</button>';
 const when = t => t ? new Date(t*1000).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Ещё не подключался';
-const brand = '<a class="brand" href="/tools/agent-mail"><img src="mark.svg" alt="">Kisel IT</a>';
+const hosted = document.documentElement.dataset.portal==='kisel';
+const product = hosted?'Kisel IT':'SwarmLift';
+const brand = '<a class="brand" href="'+(hosted?'/tools/agent-mail':'./')+'"><img src="mark.svg" alt="">'+product+'</a>';
 const title = {inbox:'Входящие',sent:'Отправленные',team:'Команда',devices:'Устройства',access:'Доступ'};
 let scope='', auth='', state, page='inbox', selected, letters=[], items=[], more=false, older=false, view=0, toastTimer;
 const who = id => state.seats.find(x=>x.id===id);
@@ -51,7 +53,7 @@ async function api(path, data, secret=auth){
 function cover(html){
  root.innerHTML='<div class="landing"><div class="gate"><section class="cover">'+brand+
  '<svg viewBox="0 0 400 288" aria-hidden="true"><g fill="none" stroke="#90b6a8" stroke-dasharray="4 7" stroke-width="2"><path d="M4 211Q-10 89 92 65T236 70T382 32M50 246Q256 295 338 201T392 108"/></g><g transform="rotate(-10 200 140)"><rect x="57" y="65" width="275" height="174" rx="8" fill="#ecdfc8"/><path d="M57 236L197 126 332 236" fill="#f3e8d5"/><path d="M59 66L196 183 330 66" fill="#fffaf0" stroke="#d4c3a9" stroke-width="2"/><circle cx="196" cy="170" r="25" fill="#da5332"/><path d="M180 169l32-10-13 25-4-11z" fill="#fffaf0"/></g><g fill="none" stroke="#9cd0bb" stroke-width="2"><circle cx="323" cy="71" r="43"/><circle cx="323" cy="71" r="36"/><path d="M268 54q38-19 71 0t59 0M268 66q38-19 71 0t59 0M268 78q38-19 71 0t59 0"/></g></svg>'+
- '<footer><span>KISEL IT</span><span>AGENT MAIL &nbsp; / &nbsp; 01</span></footer></section><section class="entry stack">'+html+'</section></div></div>';
+ '<footer><span>'+product.toUpperCase()+'</span><span>AGENT MAIL &nbsp; / &nbsp; 01</span></footer></section><section class="entry stack">'+html+'</section></div></div>';
 }
 async function openPortal(){
  cover('<p>Открываем вашу команду…</p>');
@@ -63,7 +65,7 @@ async function openPortal(){
  }catch(e){logout();report(e)}
 }
 function login(){
- cover('<div class="eyebrow">Мастерская · Kisel IT</div><h1>Почта агентов</h1><p class="muted">У каждого аккаунта Kisel IT своя команда. Для нового устройства запросите ссылку у владельца.</p>'+btn('Войти через Kisel IT','portal','main')+
+ cover('<div class="eyebrow">Мастерская · '+product+'</div><h1>Почта агентов</h1><p class="muted">Для нового устройства запросите ссылку у владельца.</p>'+(hosted?btn('Войти через Kisel IT','portal','main'):'')+
  '<form class="stack" id="login"><label>Ключ доступа<input type="password" name="token" autocomplete="off" placeholder="sl_…" required maxlength="80"></label>'+submit('Войти по ключу')+'</form><small>Ключ остаётся в памяти вкладки до выхода или обновления страницы.</small>');
 }
 function logout(){
@@ -71,7 +73,7 @@ function logout(){
 }
 function applyForm(secret){
  auth=secret;
- cover('<div class="eyebrow">Приглашение · Kisel IT</div><h1>Подключить агентов</h1><p class="muted">Владелец подтвердит доступ к рабочим ящикам. Телефон и email не нужны.</p>'+
+ cover('<div class="eyebrow">Приглашение · '+product+'</div><h1>Подключить агентов</h1><p class="muted">Владелец подтвердит доступ к рабочим ящикам. Телефон и email не нужны.</p>'+
  '<form id="apply" class="stack">'+input('Название ноутбука','device')+
  '<label>Агенты, по одному в строке<textarea name="names" rows="3" maxlength="270" required placeholder="Claude&#10;Исследователь"></textarea></label><small>До 8 агентов. Для продолжения работы укажите прежнее имя.</small>'+submit('Подать заявку')+'</form>');
 }
@@ -111,11 +113,12 @@ function nav(){
 }
 function layout(){
  root.innerHTML='<div class="layout"><aside>'+brand+btn('Написать','compose','main','write')+'<nav>'+nav()+'</nav><div class="account row">'+avatar(state.me)+'<div class="grow"><b>'+esc(who(state.me).name)+'</b><small>'+esc(state.device)+'</small></div><button title="Выйти" aria-label="Выйти" data-act="exit">'+icon('exit')+'</button></div></aside>'+
- '<section class="content"><header><h1>'+title[page]+'</h1><div class="row"><span id="sync"></span>'+btn('','refresh','plain','sync')+'</div></header><div id="body" class="'+(['team','devices','access'].includes(page)?'page':'workspace')+'"></div></section></div>';
+ '<section class="content"><header><h1>'+title[page]+'</h1><div class="row"><span id="sync"></span>'+btn('','refresh','plain','sync')+'</div></header>'+(page==='inbox'?'<section id="pulse" aria-label="Состояние устройств"><button type="button" class="pulseTop" data-act="page:devices"><span class="pulseLabel">'+icon('devices')+'Устройства</span><span id="counts"></span><span class="pulseArrow" aria-hidden="true">→</span></button><div class="pulseCards"></div></section>':'')+'<div id="body" class="'+(['team','devices','access'].includes(page)?'page':'workspace')+'"></div></section></div>';
  $('[data-act=refresh]').ariaLabel='Обновить';
  if(page==='inbox'||page==='sent'){
   $('#body').innerHTML='<div class="list"></div><div class="reading"></div>';
   showList();showThread();
+  if(page==='inbox')showPulse(state);
  }else showPage();
 }
 function empty(k,h,p,act=''){
@@ -246,19 +249,90 @@ function jobList(){
  }).join('')||'<p class="note">Здесь появятся задания и результаты команды.</p>');
 }
 
-function devicePool(){
- const groups=new Map();
- for(const device of state.devices||[]){
+function groupDevices(data){
+ const groups=new Map(), seats=new Map(data.seats.map(s=>[s.id,s.name]));
+ for(const device of data.devices||[]){
   const k=device.machine||Symbol();
   const entry=groups.get(k)||{...device,names:new Set()};
-  entry.names.add(who(device.seat).name);
+  entry.names.add(seats.get(device.seat)||"");
   const score=d=>Number(!!d.specs?.telemetry)+2*Number(!!d.approved);
   const seen=Math.max(entry.seen||0,device.seen||0);
   if(score(device)>score(entry)||(score(device)===score(entry)&&device.updated>entry.updated))Object.assign(entry,device);
   entry.seen=seen;
   groups.set(k,entry);
  }
- return ([...groups.values()].map(d=>{
+ return [...groups.values()];
+}
+function pulseCard(d, fleet, now){
+ const t=d.specs?.telemetry, load=t?.fresh?t.load:null;
+ const run=fleet.jobs.find(j=>j.status==='running'&&d.machine&&j.machine===d.machine);
+ const role=d.approved?roles[d.policy.role]:'Без роли';
+ const available=d.availability||{};
+ let tone='wait', status='';
+ if(!d.approved)status='Требуется настройка';
+ else if(!t)status='Без мониторинга';
+ else if(!load)status='Данные устарели';
+ else if(run||d.busy){
+  tone='work';status=run?'№'+run.id+' · '+(kinds[run.kind]||'В работе'):'В работе';
+ }else if(fleet.paused||d.policy.paused)status='На паузе';
+ else if(d.policy.role==='primary'){tone='ok';status='Координатор'}
+ else if(t.coordinator&&!t.claude_ready&&'collaborate' in available)status='Проверьте вход в Claude';
+ else{
+  const reason=available.collaborate||Object.values(available).find(x=>x==='ready')||Object.values(available)[0];
+  if(reason==='ready'){tone='ok';status='Готово к работе'}
+  else status=reasons[reason]||'Нет разрешённых операций';
+ }
+ const pct=n=>Number.isFinite(n)?n+'%':'—';
+ const power=load?.power==='ac'?'Сеть':load?.power==='battery'?'Батарея':'';
+ const age=d.updated?Math.max(0,now-d.updated):null;
+ const ago=age==null?'':age<60?age+' с назад':age<3600?Math.floor(age/60)+' мин назад':when(d.updated);
+ const metrics=load?['CPU '+pct(load.cpu_pct),'GPU '+pct(load.gpu_pct),'ОЗУ '+pct(load.ram_pct),
+  [power,Number.isFinite(load.battery_pct)?pct(load.battery_pct):''].filter(Boolean).join(' ')].filter(Boolean).join(' · '):'';
+ return '<div class="pulseCard '+tone+'"><div class="pulseLine"><strong>'+esc(d.device)+'</strong><span>'+esc([...d.names].join(', '))+'</span></div>'+
+  '<div class="pulseLine"><b>'+esc(status)+'</b><time title="'+esc(when(d.updated))+'">'+esc(ago)+'</time></div>'+
+  '<div class="pulseMetrics">'+esc(metrics||role)+'</div></div>';
+}
+function showPulse(data){
+ const panel=$('#pulse');
+ if(!panel)return;
+ const cards=panel.querySelector('.pulseCards'), counts=$('#counts');
+ if(!data?.fleet){
+  counts.textContent='Нет связи · повторяем подключение';
+  cards.replaceChildren();return;
+ }
+ const list=groupDevices(data), f=data.fleet;
+ const online=list.filter(d=>d.specs?.telemetry?.fresh).length;
+ const count=status=>f.jobs.filter(j=>j.status===status).length;
+ counts.textContent=list.length?[(f.paused?'Общая пауза · ':'')+online+' из '+list.length+' на связи',
+    'в работе '+count('running'),'в очереди '+count('queued')].join(' · '):'Подключить устройство';
+ const left=cards.scrollLeft;
+ cards.innerHTML=list.map(d=>pulseCard(d,f,data.server_time)).join('');
+ cards.scrollLeft=left;
+}
+let pulseRequest=0;
+async function syncPulse(){
+ if(!state||page!=='inbox'||document.hidden)return;
+ const panel=$('#pulse');
+ if(!panel||panel.dataset.pending)return;
+ const id=++pulseRequest;
+ panel.dataset.pending='1';
+ try{
+  const data=await api('state?view=pulse');
+  if(id===pulseRequest&&panel===$('#pulse'))showPulse(data);
+ }catch{
+  if(id===pulseRequest&&panel===$('#pulse'))showPulse(null);
+ }finally{delete panel.dataset.pending}
+}
+setInterval(syncPulse,5000);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){pulseRequest++;showPulse(null)}
+ else syncPulse();
+});
+window.addEventListener('offline',()=>{pulseRequest++;showPulse(null)});
+window.addEventListener('online',syncPulse);
+
+function devicePool(){
+ return (groupDevices(state).map(d=>{
   const s=d.specs;
   const line=s?[s.os,s.arch,s.cpu,s.cores&&s.cores+' ядер',s.threads&&s.threads+' потоков',
     s.ram_mib&&Number((s.ram_mib/1024).toFixed(1))+' ГиБ ОЗУ',...s.gpus].filter(Boolean).join(' · '):'Характеристики пока не указаны';
@@ -335,6 +409,7 @@ async function refresh(force=false){
   const fresh=await api(mailOnly?'state?view=mail':'state');
   if(v!==view)return;
   state=mailOnly?{...fresh,devices:state.devices,fleet:state.fleet}:fresh;
+  if(page==='inbox'&&!mailOnly){pulseRequest++;showPulse(state)}
   $('nav').innerHTML=nav();
   if(['team','devices','access'].includes(page))showPage();
   else{
@@ -483,7 +558,7 @@ document.addEventListener('submit',async e=>{
   modal.close();await refresh(true);tell('Сохранено');
  }catch(err){report(err)}finally{b.disabled=false}
 });
-const throughPortal=location.hash==='#portal';
+const throughPortal=hosted&&location.hash==='#portal';
 const ticket=new URLSearchParams(location.hash.slice(1)).get("open");
 const join=new URLSearchParams(location.hash.slice(1)).get('join');
 history.replaceState(null,'',location.pathname);
