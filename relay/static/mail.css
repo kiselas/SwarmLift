@@ -71,3 +71,20 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.nav{flex
  .nav b{position:static;margin:0;padding:1px 4px;max-width:30px;overflow:hidden;text-overflow:ellipsis}
 }
 @media(max-width:400px){.nav .ico{display:none}aside .main{padding:6px 8px}}
+#modal:has(#deviceProfile){width:min(94vw,640px)}
+#deviceProfile small{font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+#deviceProfile textarea{min-height:64px}
+.profileFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.profileFields.counts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.profileFields label,.profileFields input{min-width:0}
+.btn[data-act^="deviceProfile"]{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+@media(max-width:440px){.profileFields:not(.counts){grid-template-columns:1fr}}
+#deviceProfile{gap:12px}
+#deviceProfile .row{gap:4px}
+#deviceProfile .err:empty{display:none}
+#deviceProfile input:placeholder-shown+small{display:none}
+@media(min-width:741px){
+ #deviceProfile input{padding:9px 12px}
+ #modal:has(#deviceProfile)>.stack{gap:10px}
+}
+@media(max-width:390px){.profileFields.counts{gap:7px}.counts input[type=number]{padding-inline:6px;appearance:textfield}.counts input::-webkit-inner-spin-button{appearance:none}}

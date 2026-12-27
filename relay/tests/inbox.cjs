@@ -28,6 +28,17 @@ const path=require('node:path');
     if(url.searchParams.get('view')==='pulse'){calls++;if(fail)return r.abort()}
     if(name==='state')return r.fulfill({json:state});
     if(name==='messages')return r.fulfill({json:{messages:[letter],more:false}});
+    if(name==='device-profile'){
+      const input=r.request().postDataJSON(), row=state.devices[0];
+      assert.equal(input.connection,row.connection);
+      assert.equal(input.machine,row.machine);
+      assert.equal(input.revision,row.profile.revision);
+      row.device=input.device;
+      row.profile.revision++;
+      row.profile.overrides=input.overrides;
+      row.specs={...row.profile.detected,...input.overrides};
+      return r.fulfill({json:{ok:true}});
+    }
     if(name==='team-rules'){
       if(r.request().method()==='POST'){
         const data=r.request().postDataJSON();
@@ -77,6 +88,35 @@ const path=require('node:path');
   await page.waitForSelector('.fleetTop');
   const before=calls;await refresh();
   assert.equal(calls,before);
+  const dev={...device(3,'Laptop-2','secondary',34,true),profile:{revision:0,overrides:{},detected:{os:'Windows',gpus:['GPU 1'],cpu:'Test CPU'}}};
+  dev.specs={...dev.profile.detected};
+  state.devices=[dev];
+  await page.evaluate(()=>refresh(true));
+  const openProfile=()=>page.locator('[data-act="deviceProfile:3"]').click();
+  const profile=page.locator('#deviceProfile');
+  await openProfile();
+  await profile.locator('[name=device]').fill('ThinkPad');
+  await profile.locator('[name=ram_mib]').fill('32');
+  await profile.locator('[name=gpus]').fill('GPU A\nGPU B');
+  await page.evaluate(()=>refresh(true));
+  assert.equal(await profile.locator('[name=device]').inputValue(),'ThinkPad');
+  for(const width of [1280,390,320]){
+   await page.setViewportSize({width,height:820});
+   assert.ok(await profile.evaluate(f=>f.scrollWidth<=f.clientWidth+1));
+   await page.locator('#modal').evaluate(m=>m.scrollTop=0);
+   await page.screenshot({path:'profile-'+width+'.png'});
+  }
+  await profile.locator('[type=submit]').click();
+  await page.waitForSelector('#deviceProfile',{state:'detached'});
+  assert.deepEqual(dev.profile.overrides,{ram_mib:32768,gpus:['GPU A','GPU B']});
+  assert.match(await page.locator('#body').innerText(),/ThinkPad/);
+  await openProfile();
+  await profile.locator('[data-act=autoSpecs]').click();
+  await profile.locator('[type=submit]').click();
+  await page.waitForSelector('#deviceProfile',{state:'detached'});
+  assert.deepEqual(dev.profile.overrides,{});
+  assert.equal(dev.device,'ThinkPad');
+  state.devices=[];
   await page.locator('nav [data-act="page:guide"]').click();
   await page.locator('[data-act=guideEdit]').click();
   const field=page.locator('#guideForm textarea');

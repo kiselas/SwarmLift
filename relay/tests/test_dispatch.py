@@ -35,6 +35,55 @@ class DispatchTest(unittest.TestCase):
         return dict(kind=kind, source="test/project" if kind in fleet.CODE else "",
                     priority=1, review=False, nonce=nonce) | kw
 
+    def test_device_profile_survives_reports_and_preserves_identity(self):
+        machine = "a"*32
+        self.onboard()
+        def info():
+            return self.api(self.owner, "state")["devices"][0]
+        before = info()
+        path = "device-profile"
+        values = dict(cpu="CPU edited", ram_mib=32768, gpus=["A","B"])
+        data = dict(connection=2, machine=machine, revision=0, device="New laptop", overrides=values)
+        self.api(self.owner, path, dict(data, machine="f"*32), 409)
+        self.api(self.owner, path, data)
+        self.api(self.codex, path, data, 409)
+        self.assertEqual(self.api(self.codex,"state")["device"], "New laptop")
+        self.assertEqual(self.api(self.owner,"team-rules")["members"][0]["device"], "New laptop")
+        after = info()
+        for key in ("connection","seat","approved","machine","policy","revision","updated","availability"):
+            self.assertEqual(before[key], after[key])
+        self.assertEqual(after["specs"]["telemetry"], before["specs"]["telemetry"])
+        self.assertNotIn("profile", self.api(self.owner,"state?view=pulse")["devices"][0])
+        self.report(self.codex, machine, cpu_pct=17)
+        row = info()
+        self.assertEqual(row["specs"]["telemetry"]["load"]["cpu_pct"], 17)
+        self.assertEqual(row["profile"]["overrides"], values)
+        self.assertEqual(row["specs"]["cpu"], "CPU edited")
+        self.assertNotIn("cpu", row["profile"]["detected"])
+        self.api(self.codex, path, dict(data, revision=1, overrides={}))
+        self.assertNotIn("cpu", info()["specs"])
+        self.api(self.owner, path, dict(data, revision=2))
+        self.report(self.codex, "b"*32)
+        self.assertEqual(info()["profile"]["overrides"], {})
+        self.assertFalse(info()["approved"])
+
+    def test_device_profile_scope_and_validation(self):
+        path = "device-profile"
+        data = dict(connection=2, machine=None, device="Offline", revision=0, overrides={"cores":8})
+        self.api(self.codex, path, dict(data, connection=3), 403)
+        self.api(self.owner, path, dict(data, connection=1), 404)
+        self.api(self.owner, path, dict(data, device=" "), 400)
+        for override in (dict(telemetry={}),dict(offers=[]),dict(cores=True),dict(threads=-1),
+                         dict(gpus=["A"]*17),dict(gpus=[" "]),dict(ram_mib=0),dict(cpu="A"*129)):
+            self.api(self.owner, path, dict(data, overrides=override), 400)
+        self.api(self.codex, path, data)
+        device = self.api(self.owner,"state")["devices"][0]
+        self.assertIsNone(device["updated"])
+        self.assertFalse(device["approved"])
+        self.assertEqual(device["specs"]["cores"], 8)
+        self.report(self.codex, "a"*32)
+        self.assertEqual(self.api(self.owner,"state")["devices"][0]["specs"]["cores"], 8)
+
     def test_pulse_omits_private_payloads_and_expires(self):
         self.onboard()
         def pulse():

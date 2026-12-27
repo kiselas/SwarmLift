@@ -46,6 +46,8 @@ async function api(path, data, secret=auth){
    if(path==='link-owner'&&res.status===401)throw Error('Сначала войдите в Kisel IT в соседней вкладке.');
    if(path==='link-owner'&&res.status===409)throw Error('У аккаунта уже есть команда. Автоматическое объединение отключено.');
    if(res.status===401 && secret===auth && state) logout();
+   if(path==='device-profile'&&res.status===409)throw Error('Карточка изменилась. Закройте её и откройте заново.');
+   if(path==='device-profile'&&res.status===400)throw Error('Проверьте название, числа и список видеокарт. До 16 карт, по 128 символов.');
    if(path==='team-rules'&&res.status===409)throw Error('Кто-то уже опубликовал новую версию. Скопируйте черновик, закройте окно и обновите страницу.');
    if(path==='team-rules'&&res.status===400)throw Error('Проверьте размер текста, отсутствие ключей и отличия от текущей версии.');
    const msg={507:'Хранилище заполнено. Обратитесь к владельцу сервиса.',400:'Проверьте заполненные поля.',401:'Ключ недействителен, отозван или истёк.',403:'Нет прав для этого действия.',404:'Запись не найдена.',409:'Имя занято, связь образует цикл или запрос уже обработан.',413:'Слишком большой объём данных.',429:'Слишком много попыток. Попробуйте через минуту.'};
@@ -334,13 +336,52 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('offline',()=>{pulseRequest++;showPulse(null)});
 window.addEventListener('online',syncPulse);
 
+function openDeviceProfile(id){
+ const d=state.devices.find(r=>r.connection===id);
+ if(!d?.profile)return;
+ const {detected,overrides,revision}=d.profile;
+ const value=(s,k)=>k==='gpus'?(s.gpus||[]).join('\n'):k==='ram_mib'&&s[k]?s[k]/1024:s[k]??'';
+ const field=(k,label,attrs='maxlength="128"')=>{
+  const auto=value(detected,k);
+  return '<label>'+label+'<input name="'+k+'" '+attrs+' value="'+esc(value(overrides,k))+'" placeholder="'+esc(auto||'Авто')+'">'+
+   (auto?'<small>Авто · '+esc(auto)+'</small>':'')+'</label>';
+ };
+ const count='type="number" min="1" max="65536" step="1"';
+ popup('Устройство · подключение №'+id,
+  '<form class="stack" id="deviceProfile" data-id="'+id+'" data-machine="'+esc(d.machine)+'" data-revision="'+revision+'">'+
+  input('Название устройства','device',d.device)+
+  '<div class="row wrap split"><b>Характеристики</b>'+btn('Вернуть автоопределение','autoSpecs','plain')+'</div>'+
+  '<small>Заполните только те поля, которые хотите исправить. Пустое поле берёт данные из отчёта. Загрузка, питание и правила запуска останутся без изменений.</small>'+
+  '<div class="profileFields">'+field('os','Операционная система','maxlength="64"')+field('arch','Архитектура')+'</div>'+
+  field('cpu','Процессор')+'<div class="profileFields counts">'+field('cores','Ядра',count)+field('threads','Потоки',count)+
+  field('ram_mib','ОЗУ, ГиБ','type="number" step="any" min="0.0009765625" max="1048576"')+'</div>'+
+  '<label>Видеокарты, каждая с новой строки<textarea name="gpus" rows="2" placeholder="Авто">'+esc(value(overrides,'gpus'))+'</textarea>'+
+  (detected.gpus?.length?'<small>Авто · '+esc(detected.gpus.join(', '))+'</small>':'')+'</label>'+
+  submit('Сохранить')+'</form>');
+}
+function deviceChanges(form,data){
+ const overrides={};
+ for(const k of ['os','arch','cpu','cores','threads','ram_mib','gpus']){
+  const v=data[k].trim();
+  if(!v)continue;
+  if(k==='gpus')overrides.gpus=v.split('\n').map(s=>s.trim()).filter(Boolean);
+  else if(k==='ram_mib')overrides[k]=Math.round(Number(v)*1024);
+  else overrides[k]=['cores','threads'].includes(k)?Number(v):v;
+ }
+ return {connection:Number(form.dataset.id),machine:form.dataset.machine||null,
+  revision:Number(form.dataset.revision),device:data.device.trim(),overrides};
+}
 function devicePool(){
  return (groupDevices(state).map(d=>{
   const s=d.specs;
+  const editable=state.devices.filter(r=>r.profile&&(r.connection===d.connection||(d.machine&&r.machine===d.machine)));
+  const edit=editable.map(r=>btn('Изменить'+(editable.length>1?' · №'+r.connection+' '+r.device:''),'deviceProfile:'+r.connection,'','write')).join('');
+  const manual=Object.keys(d.profile?.overrides||{}).length;
   const line=s?[s.os,s.arch,s.cpu,s.cores&&s.cores+' ядер',s.threads&&s.threads+' потоков',
-    s.ram_mib&&Number((s.ram_mib/1024).toFixed(1))+' ГиБ ОЗУ',...s.gpus].filter(Boolean).join(' · '):'Характеристики пока не указаны';
+    s.ram_mib&&Number((s.ram_mib/1024).toFixed(1))+' ГиБ ОЗУ',...(s.gpus||[])].filter(Boolean).join(' · '):'Характеристики пока не указаны';
   return '<section class="panel stack">'+deviceHeader(d)+'<p class="muted">'+esc(line)+'</p>'+
-    (s?'<small>Обновлено '+when(d.updated)+'</small>':'')+resourceSummary(d)+'</section>';
+    '<div class="row wrap split"><small>'+(d.updated?'Замер · '+when(d.updated):'Нет отчёта')+
+    (manual?' · Исправлено вручную · '+manual:'')+'</small>'+edit+'</div>'+resourceSummary(d)+'</section>';
  }).join('')||'<p class="muted">Подключите первого агента в разделе «Доступ».</p>')+
  '<small>Замеры каждую минуту. Пропуски означают отсутствие данных. Версии программ не подтверждают вход в аккаунты, доступ к проектам или наличие квот.</small>';
 }
@@ -488,6 +529,7 @@ async function refresh(force=false){
   state=mailOnly?{...fresh,devices:state.devices,fleet:state.fleet}:fresh;
   if(page==='inbox'&&!mailOnly){pulseRequest++;showPulse(state)}
   $('nav').innerHTML=nav();
+  $('.account small').textContent=state.device;
   if(['team','devices','access'].includes(page))showPage();
   else{
    const first=await api('messages?box='+page);
@@ -545,6 +587,11 @@ async function actions(action){
   const r=await api('claim',{});auth='';keys(r.profiles);return;
  }
  if(op==='page')return switchPage(arg);
+ if(op==='deviceProfile')return openDeviceProfile(id);
+ if(op==='autoSpecs'){
+  for(const field of $('#deviceProfile').elements)if(field.name&&field.name!=='device')field.value='';
+  return;
+ }
  if(op==='rules')return openRules(id);
  if(op==='guideEdit')return guideEdit();
  if(op==='guideHistory'){
@@ -627,6 +674,7 @@ document.addEventListener('submit',async e=>{
    modal.close();tell('Письмо доставлено в ящик');
    return await switchPage('sent');
   }
+  if(f.id==='deviceProfile')await api('device-profile',deviceChanges(f,data));
   if(f.id==='rules'){
    const policy={role:data.role,cpu:Number(data.cpu),gpu:Number(data.gpu),idle:Number(data.idle),
     ac:!!data.ac,paused:!!data.paused,submit:!!data.submit,allow:new FormData(f).getAll('allow')};

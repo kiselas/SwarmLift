@@ -273,7 +273,7 @@ def authenticate():
     if not path.is_file():
         denied()
     if request.method == "POST" and request.endpoint in ("hardware", "send", "invite", "attach", "apply", "claim", "ticket",
-                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide"):
+                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device"):
         check_space()
     g.db = connect(path)
     g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
@@ -408,6 +408,9 @@ def devices():
     join = "LEFT JOIN hardware h ON h.access_id=a.id" if known else ""
     rows = many(f"SELECT a.id AS connection,a.seat,a.device,a.seen,{details} FROM access a {join} "
                 "WHERE a.owner=0 AND a.revoked IS NULL ORDER BY a.id")
+    profiles = {}
+    if one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='device_profiles'"):
+        profiles = {p["access_id"]: p for p in many("SELECT * FROM device_profiles")}
     for row in rows:
         if row["specs"]:
             row["specs"] = json.loads(row["specs"])
@@ -419,6 +422,14 @@ def devices():
                 report["history"] = [p for p in report["history"] if 0 <= now() - p[0] < 900]
                 if not report["fresh"]:
                     report.pop("load", None)
+        profile = profiles.get(row["connection"])
+        overrides = json.loads(profile["overrides"]) if profile else {}
+        if g.user["owner"] or row["connection"] == g.user["id"]:
+            row["profile"] = dict(revision=profile["revision"] if profile else 0,
+                                  overrides=overrides,
+                                  detected={k:v for k,v in (row["specs"] or {}).items() if k != "telemetry"})
+        if overrides:
+            row["specs"] = {"gpus": [], **(row["specs"] or {}), **overrides}
     return rows
 
 
@@ -472,6 +483,56 @@ def telemetry(raw, machine, stamp):
                 offers=offers, repo=repo, disk=disk, coordinator=coordinator, claude_ready=claude_ready)
 
 
+def hardware_fields(raw, *, partial=False):
+    if not isinstance(raw, dict) or set(raw) - {"os", "arch", "cpu", "cores", "threads", "ram_mib", "gpus"}:
+        abort(400)
+    specs = {}
+    if not partial or "os" in raw:
+        specs["os"] = field(raw.get("os"), 64)
+    for k in ("arch", "cpu"):
+        if k in raw:
+            specs[k] = field(raw[k], 128)
+    for k, maximum in (("cores", 65536), ("threads", 65536), ("ram_mib", 2**30)):
+        if k in raw:
+            specs[k] = number(raw[k])
+            if specs[k] > maximum:
+                abort(400)
+    if not partial or "gpus" in raw:
+        cards = raw.get("gpus", [])
+        if not isinstance(cards, list) or len(cards) > 16:
+            abort(400)
+        specs["gpus"] = [field(card, 128) for card in cards]
+    return specs
+
+
+@app.post(API + "/device-profile")
+def edit_device():
+    data = g.data
+    if set(data) != {"connection", "machine", "revision", "device", "overrides"}:
+        abort(400)
+    connection = number(data["connection"])
+    if not g.user["owner"] and g.user["id"] != connection:
+        abort(403)
+    name = field(data["device"])
+    values = hardware_fields(data["overrides"], partial=True)
+    target = next((r for r in devices() if r["connection"] == connection), None)
+    if not target:
+        abort(404)
+    if (type(data["revision"]) is not int or data["revision"] != target["profile"]["revision"]
+            or data["machine"] != target["machine"]):
+        abort(409)
+    # Metadata is never used for identity or capacity decisions. Keep incoming reports intact.
+    revision = data["revision"] + 1
+    query("""CREATE TABLE IF NOT EXISTS device_profiles(
+          access_id INTEGER PRIMARY KEY REFERENCES access(id),
+          revision INTEGER NOT NULL, overrides TEXT NOT NULL)""")
+    query("UPDATE access SET device=? WHERE id=?", name, connection)
+    query("""INSERT INTO device_profiles VALUES(?,?,?)
+          ON CONFLICT(access_id) DO UPDATE SET revision=excluded.revision, overrides=excluded.overrides""",
+          connection, revision, json.dumps(values, ensure_ascii=False))
+    return dict(ok=True, revision=revision)
+
+
 @app.post(API + "/hardware")
 def hardware():
     # Binding comes exclusively from the persistent device credential.
@@ -481,23 +542,12 @@ def hardware():
     machine = field(g.data.get("machine"), 32)
     if not re.fullmatch("[a-f0-9]{32}", machine) or set(g.data) - {"telemetry"} != {"machine", "specs"}:
         abort(400)
-    raw = g.data["specs"]
-    if not isinstance(raw, dict) or set(raw) - {"os", "arch", "cpu", "cores", "threads", "ram_mib", "gpus"}:
-        abort(400)
-    specs = {"os": field(raw.get("os"), 64)}
-    for k in ("arch", "cpu"):
-        if k in raw:
-            specs[k] = field(raw[k], 128)
-    for k, maximum in (("cores", 65536), ("threads", 65536), ("ram_mib", 2**30)):
-        if k in raw:
-            specs[k] = number(raw[k])
-            if specs[k] > maximum:
-                abort(400)
-    cards = raw.get("gpus", [])
-    if not isinstance(cards, list) or len(cards) > 16:
-        abort(400)
-    specs["gpus"] = [field(card, 128) for card in cards]
+    specs = hardware_fields(g.data["specs"])
     query(HARDWARE_SCHEMA)
+    previous = one("SELECT machine FROM hardware WHERE access_id=?", g.user["id"])
+    if (previous and previous["machine"] != machine
+            and one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='device_profiles'")):
+        query("UPDATE device_profiles SET revision=revision+1, overrides='{}' WHERE access_id=?", g.user["id"])
     stamp = now()
     if "telemetry" in g.data:
         specs["telemetry"] = telemetry(g.data["telemetry"], machine, stamp)
@@ -569,6 +619,7 @@ def state():
                                           if k in report}} if report else {}
             row["policy"] = {k: row["policy"][k] for k in ("role", "paused")}
             row.pop("revision", None)
+            row.pop("profile", None)
         return dict(server_time=now(), devices=rows, fleet=dict(paused=fleet["paused"], jobs=fleet["jobs"]),
                     seats=many("SELECT id,name FROM seats ORDER BY id"))
     result = dict(me=g.me, owner=bool(g.user["owner"]), device=g.user["device"],
