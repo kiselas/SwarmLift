@@ -1,0 +1,14 @@
+model,reported_pct,n,solved,cost,calls,zero_cost,status
+claude-4-5-haiku-high,66.6,500,333,165.462218,33077,0,used
+claude-4-5-opus-high,76.8,500,384,376.953999,16448,0,used
+claude-4-5-sonnet-high,71.4,500,357,328.948249,24150,0,used
+claude-4-6-opus,75.6,500,378,275.761322,14466,0,used
+deepseek-3-2-high,70.0,500,350,223.923248,44253,0,used
+gemini-3-flash-high,75.8,500,379,177.982065,28063,2,used
+glm-5-high,72.8,500,364,267.194568,38088,0,used
+gpt-5-2-high,72.8,500,364,236.783509,17523,0,used
+gpt-5-mini,56.2,500,281,23.60061,10171,0,used
+kimi-k2-5-high,70.8,500,354,73.27687,25589,0,used
+minimax-2-5-high,75.8,500,379,36.644994,30225,0,used
+gpt-5-2-codex,72.8,0,,,,,missing_details
+gemini-3-pro-high,69.6,500,0,480.009928,25641,9,label_conflict
