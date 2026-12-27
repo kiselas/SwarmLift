@@ -1,0 +1,11 @@
+model,setting,asked_n,asked_pass,silent_pass,usd
+Claude,Hidden,344,153,121,899.43
+Claude,Full,344,229,125,817.02
+Claude,Interactive,344,229,123,697.88
+Claude,Single,344,192,114,1017.34
+Claude,Multi,344,227,120,1748.08
+Kimi,Hidden,435,227,50,418.26
+Kimi,Full,435,313,51,316.18
+Kimi,Interactive,435,197,39,270.42
+Kimi,Single,435,263,45,323.27
+Kimi,Multi,435,298,49,498.36

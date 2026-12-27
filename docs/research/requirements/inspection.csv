@@ -1,0 +1,157 @@
+project,mode,id,gold,type,reviewers,flagged,correct_type
+Arkanoid,assisted,R4,NOC,LOGICAL INCONSISTENCIES,17,9,0
+Arkanoid,assisted,R5,NOC,LOGICAL INCONSISTENCIES,17,8,3
+Arkanoid,assisted,R11,NOC,LOGICAL INCONSISTENCIES,17,10,4
+Arkanoid,assisted,R16,NOC,SUBJECTIVE LANGUAGE,17,7,4
+Arkanoid,assisted,R17,NOC,LOGICAL INCONSISTENCIES,17,14,9
+Arkanoid,assisted,R19,NOC,SUBJECTIVE LANGUAGE,17,14,0
+Arkanoid,assisted,R20,NOC,NUMERICAL INCONSISTENCIES,17,15,8
+Arkanoid,assisted,R22,NOC,OPTIONAL PARTS,17,15,14
+Arkanoid,assisted,R27,NOC,VAGUE PRONOUNS,17,9,4
+Arkanoid,assisted,R28,NOC,SUBJECTIVE LANGUAGE,17,11,2
+Arkanoid,assisted,R29,NOC,NUMERICAL INCONSISTENCIES,17,11,6
+Arkanoid,assisted,R31,NOC,NEGATIVE PHRASES,17,10,5
+Arkanoid,assisted,R40,NOC,OPTIONAL PARTS,17,15,8
+Arkanoid,assisted,R7,INO,VAGUE PRONOUNS,17,5,0
+Arkanoid,assisted,R9,INO,PASSIVE VOICE,17,9,1
+Arkanoid,assisted,R10,INO,PASSIVE VOICE,17,5,3
+Arkanoid,assisted,R15,INO,PASSIVE VOICE,17,14,3
+Arkanoid,assisted,R23,INO,WEAK VERBS,17,4,1
+Arkanoid,assisted,R25,INO,SUBJECTIVE LANGUAGE,17,13,7
+Arkanoid,assisted,R30,INO,PASSIVE VOICE,17,11,7
+Arkanoid,assisted,R38,INO,AMBIGUITIES,17,8,2
+Arkanoid,assisted,R1,-,NONE,17,4,0
+Arkanoid,assisted,R2,-,NONE,17,4,0
+Arkanoid,assisted,R3,-,NONE,17,3,0
+Arkanoid,assisted,R6,-,NONE,17,4,0
+Arkanoid,assisted,R8,-,NONE,17,13,0
+Arkanoid,assisted,R12,-,NONE,17,7,0
+Arkanoid,assisted,R13,-,NONE,17,8,0
+Arkanoid,assisted,R14,-,NONE,17,15,0
+Arkanoid,assisted,R18,-,NONE,17,6,0
+Arkanoid,assisted,R21,-,NONE,17,3,0
+Arkanoid,assisted,R24,-,NONE,17,5,0
+Arkanoid,assisted,R26,-,NONE,17,3,0
+Arkanoid,assisted,R32,-,NONE,17,3,0
+Arkanoid,assisted,R33,-,NONE,17,12,0
+Arkanoid,assisted,R34,-,NONE,17,7,0
+Arkanoid,assisted,R35,-,NONE,17,4,0
+Arkanoid,assisted,R36,-,NONE,17,4,0
+Arkanoid,assisted,R37,-,NONE,17,4,0
+Arkanoid,assisted,R39,-,NONE,17,3,0
+Arkanoid,solo,R4,NOC,LOGICAL INCONSISTENCIES,17,13,1
+Arkanoid,solo,R5,NOC,LOGICAL INCONSISTENCIES,17,4,1
+Arkanoid,solo,R11,NOC,LOGICAL INCONSISTENCIES,17,9,3
+Arkanoid,solo,R16,NOC,SUBJECTIVE LANGUAGE,17,4,2
+Arkanoid,solo,R17,NOC,LOGICAL INCONSISTENCIES,17,7,4
+Arkanoid,solo,R19,NOC,SUBJECTIVE LANGUAGE,17,9,3
+Arkanoid,solo,R20,NOC,NUMERICAL INCONSISTENCIES,17,3,2
+Arkanoid,solo,R22,NOC,OPTIONAL PARTS,17,17,14
+Arkanoid,solo,R27,NOC,VAGUE PRONOUNS,17,8,6
+Arkanoid,solo,R28,NOC,SUBJECTIVE LANGUAGE,17,8,3
+Arkanoid,solo,R29,NOC,NUMERICAL INCONSISTENCIES,17,9,7
+Arkanoid,solo,R31,NOC,NEGATIVE PHRASES,17,14,10
+Arkanoid,solo,R40,NOC,OPTIONAL PARTS,17,14,9
+Arkanoid,solo,R7,INO,VAGUE PRONOUNS,17,3,0
+Arkanoid,solo,R9,INO,PASSIVE VOICE,17,8,1
+Arkanoid,solo,R10,INO,PASSIVE VOICE,17,3,3
+Arkanoid,solo,R15,INO,PASSIVE VOICE,17,7,1
+Arkanoid,solo,R23,INO,WEAK VERBS,17,5,5
+Arkanoid,solo,R25,INO,SUBJECTIVE LANGUAGE,17,5,4
+Arkanoid,solo,R30,INO,PASSIVE VOICE,17,6,5
+Arkanoid,solo,R38,INO,AMBIGUITIES,17,9,0
+Arkanoid,solo,R1,-,NONE,17,3,0
+Arkanoid,solo,R2,-,NONE,17,1,0
+Arkanoid,solo,R3,-,NONE,17,1,0
+Arkanoid,solo,R6,-,NONE,17,2,0
+Arkanoid,solo,R8,-,NONE,17,9,0
+Arkanoid,solo,R12,-,NONE,17,3,0
+Arkanoid,solo,R13,-,NONE,17,8,0
+Arkanoid,solo,R14,-,NONE,17,8,0
+Arkanoid,solo,R18,-,NONE,17,5,0
+Arkanoid,solo,R21,-,NONE,17,0,0
+Arkanoid,solo,R24,-,NONE,17,2,0
+Arkanoid,solo,R26,-,NONE,17,2,0
+Arkanoid,solo,R32,-,NONE,17,4,0
+Arkanoid,solo,R33,-,NONE,17,1,0
+Arkanoid,solo,R34,-,NONE,17,4,0
+Arkanoid,solo,R35,-,NONE,17,4,0
+Arkanoid,solo,R36,-,NONE,17,4,0
+Arkanoid,solo,R37,-,NONE,17,4,0
+Arkanoid,solo,R39,-,NONE,17,1,0
+Snake,assisted,R3,NOC,NUMERICAL INCONSISTENCIES,17,5,2
+Snake,assisted,R6,NOC,SUBJECTIVE LANGUAGE,17,15,12
+Snake,assisted,R7,NOC,VAGUE PRONOUNS,17,12,9
+Snake,assisted,R14,NOC,VAGUE PRONOUNS,17,14,9
+Snake,assisted,R15,NOC,WEAK VERBS,17,13,12
+Snake,assisted,R16,NOC,OPTIONAL PARTS,17,15,12
+Snake,assisted,R19,NOC,NUMERICAL INCONSISTENCIES,17,12,7
+Snake,assisted,R23,NOC,LOGICAL INCONSISTENCIES,17,0,0
+Snake,assisted,R24,NOC,LOGICAL INCONSISTENCIES,17,4,0
+Snake,assisted,R25,NOC,LOGICAL INCONSISTENCIES,17,9,1
+Snake,assisted,R27,NOC,LOGICAL INCONSISTENCIES,17,11,3
+Snake,assisted,R29,NOC,OPTIONAL PARTS,17,14,14
+Snake,assisted,R36,NOC,SUBJECTIVE LANGUAGE,17,5,0
+Snake,assisted,R1,INO,NEGATIVE PHRASES,17,10,6
+Snake,assisted,R4,INO,NEGATIVE PHRASES,17,11,10
+Snake,assisted,R11,INO,WEAK VERBS,17,8,6
+Snake,assisted,R12,INO,NEGATIVE PHRASES,17,11,8
+Snake,assisted,R39,INO,AMBIGUITIES,17,10,4
+Snake,assisted,R2,-,NONE,17,0,0
+Snake,assisted,R5,-,NONE,17,5,0
+Snake,assisted,R8,-,NONE,17,6,0
+Snake,assisted,R9,-,NONE,17,2,0
+Snake,assisted,R10,-,NONE,17,2,0
+Snake,assisted,R13,-,NONE,17,2,0
+Snake,assisted,R17,-,NONE,17,6,0
+Snake,assisted,R18,-,NONE,17,10,0
+Snake,assisted,R20,-,NONE,17,1,0
+Snake,assisted,R21,-,NONE,17,2,0
+Snake,assisted,R22,-,NONE,17,2,0
+Snake,assisted,R26,-,NONE,17,1,0
+Snake,assisted,R28,-,NONE,17,2,0
+Snake,assisted,R30,-,NONE,17,2,0
+Snake,assisted,R31,-,NONE,17,1,0
+Snake,assisted,R32,-,NONE,17,0,0
+Snake,assisted,R33,-,NONE,17,0,0
+Snake,assisted,R35,-,NONE,17,2,0
+Snake,assisted,R37,-,NONE,17,3,0
+Snake,assisted,R38,-,NONE,17,3,0
+Snake,solo,R3,NOC,NUMERICAL INCONSISTENCIES,17,10,3
+Snake,solo,R6,NOC,SUBJECTIVE LANGUAGE,17,12,7
+Snake,solo,R7,NOC,VAGUE PRONOUNS,17,11,3
+Snake,solo,R14,NOC,VAGUE PRONOUNS,17,13,5
+Snake,solo,R15,NOC,WEAK VERBS,17,12,10
+Snake,solo,R16,NOC,OPTIONAL PARTS,17,12,8
+Snake,solo,R19,NOC,NUMERICAL INCONSISTENCIES,17,10,8
+Snake,solo,R23,NOC,LOGICAL INCONSISTENCIES,17,8,2
+Snake,solo,R24,NOC,LOGICAL INCONSISTENCIES,17,2,1
+Snake,solo,R25,NOC,LOGICAL INCONSISTENCIES,17,8,4
+Snake,solo,R27,NOC,LOGICAL INCONSISTENCIES,17,15,9
+Snake,solo,R29,NOC,OPTIONAL PARTS,17,17,13
+Snake,solo,R36,NOC,SUBJECTIVE LANGUAGE,17,12,6
+Snake,solo,R1,INO,NEGATIVE PHRASES,17,7,3
+Snake,solo,R4,INO,NEGATIVE PHRASES,17,11,10
+Snake,solo,R11,INO,WEAK VERBS,17,10,9
+Snake,solo,R12,INO,NEGATIVE PHRASES,17,9,7
+Snake,solo,R39,INO,AMBIGUITIES,17,7,3
+Snake,solo,R2,-,NONE,17,2,0
+Snake,solo,R5,-,NONE,17,4,0
+Snake,solo,R8,-,NONE,17,4,0
+Snake,solo,R9,-,NONE,17,4,0
+Snake,solo,R10,-,NONE,17,5,0
+Snake,solo,R13,-,NONE,17,5,0
+Snake,solo,R17,-,NONE,17,5,0
+Snake,solo,R18,-,NONE,17,10,0
+Snake,solo,R20,-,NONE,17,2,0
+Snake,solo,R21,-,NONE,17,2,0
+Snake,solo,R22,-,NONE,17,2,0
+Snake,solo,R26,-,NONE,17,4,0
+Snake,solo,R28,-,NONE,17,4,0
+Snake,solo,R30,-,NONE,17,3,0
+Snake,solo,R31,-,NONE,17,3,0
+Snake,solo,R32,-,NONE,17,3,0
+Snake,solo,R33,-,NONE,17,2,0
+Snake,solo,R35,-,NONE,17,3,0
+Snake,solo,R37,-,NONE,17,9,0
+Snake,solo,R38,-,NONE,17,7,0

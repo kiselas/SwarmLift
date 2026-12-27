@@ -1,0 +1,16 @@
+family,panel,n,both_covered,lost,gained,neither_covered
+larbi_contradictory,direct,90,15,47,5,23
+larbi_contradictory,selective_7,90,72,13,2,3
+larbi_contradictory,all_24,90,87,1,0,2
+larbi_ambiguous,direct,90,39,23,2,26
+larbi_ambiguous,selective_7,90,78,7,2,3
+larbi_ambiguous,all_24,90,88,0,1,1
+larbi_incomplete,direct,88,39,21,3,25
+larbi_incomplete,selective_7,88,76,7,3,2
+larbi_incomplete,all_24,88,85,1,1,1
+wu_contradictory,direct,30,14,14,0,2
+wu_contradictory,selective_7,30,30,0,0,0
+wu_contradictory,all_24,30,30,0,0,0
+akli_under-specification_us,direct,88,46,14,4,24
+akli_under-specification_us,selective_7,88,82,1,2,3
+akli_under-specification_us,all_24,88,86,0,1,1

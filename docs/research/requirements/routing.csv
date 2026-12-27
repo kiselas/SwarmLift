@@ -1,0 +1,11 @@
+model,setting,passed,net,vs_hidden_asked,vs_hidden_silent,net_per_hidden_failure,cost_ratio
+Claude,Hidden,274,0,0,0,0.0,1.0
+Claude,Full,354,80,76,4,0.353982,0.90838
+Claude,Interactive,352,78,76,2,0.345133,0.77591
+Claude,Single,306,32,39,-7,0.141593,1.13109
+Claude,Multi,347,73,74,-1,0.323009,1.94354
+Kimi,Hidden,277,0,0,0,0.0,1.0
+Kimi,Full,364,87,86,1,0.390135,0.75594
+Kimi,Interactive,236,-41,-30,-11,-0.183857,0.64654
+Kimi,Single,308,31,36,-5,0.139013,0.77289
+Kimi,Multi,347,70,71,-1,0.313901,1.19151
