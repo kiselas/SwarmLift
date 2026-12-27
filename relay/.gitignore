@@ -1,0 +1,6 @@
+.work/
+*.dpapi
+*.scope
+data/
+*.new
+chat.zip

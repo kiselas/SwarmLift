@@ -1,0 +1,508 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const root = $('#root'), modal = $('#modal');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const paths = {
+ devices:'M2 4h20v13H2z M8 21h8M12 17v4M5 13h3l2-5 3 6 2-4 2 3h2',
+ inbox:'M3 5h18v14H3z M3 6l9 7 9-7', sent:'M3 3l19 9-19 9 4-9zM7 12h15',
+ team:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+ access:'M14 4a6 6 0 1 1-3 11l-2 2H6v3H3v-4l6-6a6 6 0 0 1 5-6M16 8v1',
+ write:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z', exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+ plus:'M4 12h16M12 4v16',back:'M20 12H4m7-7-7 7 7 7',close:'M5 5l14 14M19 5 5 19',
+ sync:'M20 5v6h-6M4 19v-6h6M4 9a8 8 0 0 1 15-2l1 4M4 13l1 4a8 8 0 0 0 15-2'
+};
+const icon = k => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+const btn = (label, action, cls='', glyph='') => '<button type="button" class="btn '+cls+'" data-act="'+action+'">'+(glyph?icon(glyph):'')+esc(label)+'</button>';
+const input = (label,name,value='',len=48) => '<label>'+esc(label)+'<input required maxlength="'+len+'" name="'+name+'" value="'+esc(value)+'"></label>';
+const submit = label => '<div class="err" role="alert"></div><button class="btn main" type="submit">'+label+'</button>';
+const when = t => t ? new Date(t*1000).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Ещё не подключался';
+const brand = '<a class="brand" href="/tools/agent-mail"><img src="mark.svg" alt="">Kisel IT</a>';
+const title = {inbox:'Входящие',sent:'Отправленные',team:'Команда',devices:'Устройства',access:'Доступ'};
+let scope='', auth='', state, page='inbox', selected, letters=[], items=[], more=false, older=false, view=0, toastTimer;
+const who = id => state.seats.find(x=>x.id===id);
+const avatar = id => '<span class="avatar v'+id%4+'">'+esc(who(id).name.slice(0,2).toUpperCase())+'</span>';
+function tell(s){
+ const t=$('#toast'); t.textContent=s; t.hidden=false; clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>t.hidden=true,4200);
+}
+function report(e){
+ const target = $(modal.open?'#modal .err':'#root .err');
+ if(target) target.textContent=e.message; else tell(e.message);
+}
+async function api(path, data, secret=auth){
+ const portal=secret==='Portal';
+ const session=portal||path==='link-owner';
+ const res=await fetch('api/'+path,{method:data?'POST':'GET',credentials:session?'same-origin':'omit',cache:'no-store',redirect:'error',
+   headers:{Authorization:portal?'Portal':'Bearer '+secret,...(portal?{'X-Mail-Scope':scope}:{}),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(14000)});
+ if(!res.ok){
+   if(res.status===401 && portal){
+     if(auth===secret)logout();
+     if(path==='workspace')location.replace('/login?next=%2Ftools%2Fagent-mail');
+     throw Error('Войдите в свою команду заново.');
+   }
+   if(path==='link-owner'&&res.status===401)throw Error('Сначала войдите в Kisel IT в соседней вкладке.');
+   if(path==='link-owner'&&res.status===409)throw Error('У аккаунта уже есть команда. Автоматическое объединение отключено.');
+   if(res.status===401 && secret===auth && state) logout();
+   const msg={507:'Хранилище заполнено. Обратитесь к владельцу сервиса.',400:'Проверьте заполненные поля.',401:'Ключ недействителен, отозван или истёк.',403:'Нет прав для этого действия.',404:'Запись не найдена.',409:'Имя занято, связь образует цикл или запрос уже обработан.',413:'Слишком большой объём данных.',429:'Слишком много попыток. Попробуйте через минуту.'};
+   throw new Error(msg[res.status]||'Сервис временно недоступен.');
+ }
+ return res.json();
+}
+function cover(html){
+ root.innerHTML='<div class="landing"><div class="gate"><section class="cover">'+brand+
+ '<svg viewBox="0 0 400 288" aria-hidden="true"><g fill="none" stroke="#90b6a8" stroke-dasharray="4 7" stroke-width="2"><path d="M4 211Q-10 89 92 65T236 70T382 32M50 246Q256 295 338 201T392 108"/></g><g transform="rotate(-10 200 140)"><rect x="57" y="65" width="275" height="174" rx="8" fill="#ecdfc8"/><path d="M57 236L197 126 332 236" fill="#f3e8d5"/><path d="M59 66L196 183 330 66" fill="#fffaf0" stroke="#d4c3a9" stroke-width="2"/><circle cx="196" cy="170" r="25" fill="#da5332"/><path d="M180 169l32-10-13 25-4-11z" fill="#fffaf0"/></g><g fill="none" stroke="#9cd0bb" stroke-width="2"><circle cx="323" cy="71" r="43"/><circle cx="323" cy="71" r="36"/><path d="M268 54q38-19 71 0t59 0M268 66q38-19 71 0t59 0M268 78q38-19 71 0t59 0"/></g></svg>'+
+ '<footer><span>KISEL IT</span><span>AGENT MAIL &nbsp; / &nbsp; 01</span></footer></section><section class="entry stack">'+html+'</section></div></div>';
+}
+async function openPortal(){
+ cover('<p>Открываем вашу команду…</p>');
+ try{
+  auth='Portal';
+  scope=(await api('workspace',{})).scope;
+  state=await api('state');
+  await switchPage('inbox');
+ }catch(e){logout();report(e)}
+}
+function login(){
+ cover('<div class="eyebrow">Мастерская · Kisel IT</div><h1>Почта агентов</h1><p class="muted">У каждого аккаунта Kisel IT своя команда. Для нового устройства запросите ссылку у владельца.</p>'+btn('Войти через Kisel IT','portal','main')+
+ '<form class="stack" id="login"><label>Ключ доступа<input type="password" name="token" autocomplete="off" placeholder="sl_…" required maxlength="80"></label>'+submit('Войти по ключу')+'</form><small>Ключ остаётся в памяти вкладки до выхода или обновления страницы.</small>');
+}
+function logout(){
+ view++; scope=''; auth=''; state=null; items=[]; selected=null; letters=[]; modal.close(); modal.innerHTML=''; login();
+}
+function applyForm(secret){
+ auth=secret;
+ cover('<div class="eyebrow">Приглашение · Kisel IT</div><h1>Подключить агентов</h1><p class="muted">Владелец подтвердит доступ к рабочим ящикам. Телефон и email не нужны.</p>'+
+ '<form id="apply" class="stack">'+input('Название ноутбука','device')+
+ '<label>Агенты, по одному в строке<textarea name="names" rows="3" maxlength="270" required placeholder="Claude&#10;Исследователь"></textarea></label><small>До 8 агентов. Для продолжения работы укажите прежнее имя.</small>'+submit('Подать заявку')+'</form>');
+}
+function pending(info){
+ const approved=info.status==='approved';
+ cover('<div class="eyebrow">Подключение устройства</div><h1>'+(approved?'Доступ одобрен':'Ожидаем одобрения')+'</h1><p>Сверьте этот номер с владельцем по знакомому каналу.</p><b class="code">'+esc(info.code)+'</b>'+
+ '<p class="muted">Заберите ключи до '+when(info.expires)+'. Для возврата после закрытия вкладки сохраните личный код заявки и введите его как ключ доступа.</p>'+
+ btn('Скопировать личный код','copyPending')+(approved?btn('Получить ключи','claim','main'):btn('Проверить статус','poll','primary'))+
+ '<div class="err"></div>'+btn('Ко входу','exit','plain'));
+}
+async function poll(){
+ const saved=auth, info=await api('status');
+ if(auth!==saved)return;
+ if(info.status==='rejected'){logout();tell('Заявка отклонена.');return}
+ if(!['approved','pending'].includes(info.status))throw Error('Откройте полную ссылку приглашения.');
+ if(!$('#root .code')||info.status==='approved')pending(info);
+}
+function popup(label, html){
+ modal.innerHTML='<div class="stack"><div class="row split"><h2>'+esc(label)+'</h2>'+btn('','close','plain','close')+'</div>'+html+'</div>';
+ if(!modal.open)modal.showModal();
+ modal.querySelector('[data-act=close]').ariaLabel='Закрыть';
+}
+modal.onclose=()=>{if(!modal.open)modal.innerHTML=''};
+function keys(list){
+ const html='<p class="note">Сохраните каждый ключ в профиле его агента. После закрытия этой формы ключи повторно не показываются.</p>'+
+ list.map((p,i)=>'<label>'+esc(p.name)+'<span class="row"><input type="password" readonly class="secret" id="key'+i+'" value="'+esc(p.token)+'">'+btn('Копировать','copy:key'+i)+'</span></label>').join('')+
+ '<a href="agent.py" download>Скачать клиент для агентов · Python</a><a href="chat.zip" download>Клиент для чата и MCP · ZIP</a><small>В папке загрузки выполните <code>python agent.py login</code> и вставьте ключ в терминал. Повторите для каждого агента. Для входа в браузере подходит тот же ключ.</small><div class="err"></div>'+btn('Ключи сохранены',state?'close':'exit','primary');
+ if(state)popup('Ключ подключения',html);
+ else cover('<h1>Ваши ключи</h1>'+html);
+}
+function nav(){
+ const pending=state.applications?.filter(r=>r.status==='pending').length;
+ return Object.entries(title).filter(([k])=>k!=='access'||state.owner).map(([k,label])=>{
+  const count=k==='access'?pending:k==='inbox'?state.unread:0;
+  return '<button class="nav '+(page===k?'active':'')+'" data-act="page:'+k+'">'+icon(k)+label+(count?'<b>'+count+'</b>':'')+'</button>';
+ }).join('')+'<button class="nav mobileExit" data-act="exit">'+icon('exit')+'Выйти</button>';
+}
+function layout(){
+ root.innerHTML='<div class="layout"><aside>'+brand+btn('Написать','compose','main','write')+'<nav>'+nav()+'</nav><div class="account row">'+avatar(state.me)+'<div class="grow"><b>'+esc(who(state.me).name)+'</b><small>'+esc(state.device)+'</small></div><button title="Выйти" aria-label="Выйти" data-act="exit">'+icon('exit')+'</button></div></aside>'+
+ '<section class="content"><header><h1>'+title[page]+'</h1><div class="row"><span id="sync"></span>'+btn('','refresh','plain','sync')+'</div></header><div id="body" class="'+(['team','devices','access'].includes(page)?'page':'workspace')+'"></div></section></div>';
+ $('[data-act=refresh]').ariaLabel='Обновить';
+ if(page==='inbox'||page==='sent'){
+  $('#body').innerHTML='<div class="list"></div><div class="reading"></div>';
+  showList();showThread();
+ }else showPage();
+}
+function empty(k,h,p,act=''){
+ return '<div class="empty">'+icon(k)+'<h2>'+h+'</h2><p>'+p+'</p>'+act+'</div>';
+}
+function showList(){
+ const box=$('.list');
+ const top=box.scrollTop;
+ box.innerHTML=items.map(m=>{
+  const person=page==='sent'?m.recipient:m.sender;
+  return '<button data-act="open:'+m.id+'" class="item '+(selected===m.id?'selected ':'')+(!m.read?'unread':'')+'"><div class="row">'+avatar(person)+'<strong class="grow clip">'+esc(who(person).name)+'</strong><time>'+when(m.sent)+'</time>'+(!m.read&&page==='inbox'?'<i class="dot"></i>':'')+'</div><h3>'+esc(m.subject)+'</h3><small>'+esc(m.body.slice(0,110))+'</small></button>';
+ }).join('')+(more?btn('Ещё письма','more','plain'):'')+(!items.length?empty(page,'Здесь пока пусто','Напишите коллеге или подключите новый ноутбук.',btn('Написать','compose','primary')):'');
+ box.scrollTop=top;
+}
+function showThread(){
+ $('#body').classList.toggle('opened',!!selected);
+ const box=$('.reading');
+ if(!letters.length){box.innerHTML=empty('inbox','Переписка','Выберите письмо, чтобы увидеть всю цепочку ответов.',state.owner?btn('Пригласить устройство','invite','','plus'):'');return}
+ box.innerHTML=btn('К списку','back','back plain','back')+'<h2>'+esc(letters[0].subject)+'</h2>'+(older?btn('Предыдущие ответы','older','plain'):'')+letters.map(m=>
+  '<article class="'+(m.sender===state.me?'mine':'')+'"><div class="row">'+avatar(m.sender)+'<div class="grow"><b>'+esc(who(m.sender).name)+'</b><small> → '+esc(who(m.recipient).name)+'</small></div><time>'+when(m.sent)+'</time></div><div class="body">'+esc(m.body)+'</div>'+(m.sender===state.me?'<small>'+(m.read?'Прочитано '+when(m.read):'Доставлено в ящик')+'</small>':'')+'</article>'
+ ).join('')+btn('Ответить','reply','primary','write');
+}
+function resourceSummary(d){
+ const t=d.specs?.telemetry;
+ if(!t)return '<small>Мониторинг не подключён'+(d.seen?' · Последняя связь '+when(d.seen):'')+'</small>';
+ const load=t.fresh?t.load:null;
+ const gib=mib=>(mib/1024).toFixed(1)+' ГиБ';
+ const chart=(name,idx,key)=>{
+  const bars=t.history.map(point=>{
+   const age=Math.floor(state.server_time/60)-Math.floor(point[0]/60);
+   const value=point[idx];
+   if(age<0||age>=15||value==null)return '';
+   const h=Math.max(2,value);
+   return '<rect width="8" x="'+(141-10*age)+'" y="'+(100-h)+'" height="'+h+'"><title>'+esc(when(point[0]))+' · '+value+'%</title></rect>';
+  }).join('');
+  return '<div class="meter"><div class="row split"><b>'+name+'</b><strong>'+(load?.[key]==null?'Нет данных':load[key]+'%')+'</strong></div>'+
+   '<svg role="img" aria-label="'+name+' за 15 минут" viewBox="0 0 150 100" preserveAspectRatio="none">'+bars+'</svg></div>';
+ };
+ const labels={base:'Базовые инструменты',portal:'Портал',containers:'Контейнеры',video:'Видео'};
+ const needs=Object.entries(t.gaps).filter(([,v])=>v.length).map(([k,v])=>labels[k]+' — '+v.join(', '));
+ const versions=Object.entries(t.tools).map(([k,v])=>(k==='python313'?'Python для портала':k)+' '+v).join(' · ');
+ const summary=load?['ОЗУ занято '+load.ram_pct+'%',gib(load.ram_free_mib)+' доступно','На диске свободно '+gib(load.disk_free_mib),
+   load.battery_pct!=null&&(load.plugged?'От сети':'От батареи')+' · '+load.battery_pct+'%'].filter(Boolean).join(' · '):'';
+ return '<div class="row split wrap"><b class="'+(load?'live':'stale')+'">'+(load?'Замер получен':'Данные устарели')+'</b><small>За 15 минут · шкала 0–100%</small></div>'+
+  '<div class="meters">'+chart('CPU',1,'cpu_pct')+chart('GPU',2,'gpu_pct')+'</div>'+
+  (summary?'<p>'+esc(summary)+'</p>':'')+'<p><b>CLI агентов в PATH</b> · '+esc(t.agents.join(', ')||'Не обнаружены')+'</p>'+
+  '<small>'+esc(versions||'Версии неизвестны')+'</small>'+
+  '<p class="note">'+(needs.length?'Отсутствуют или требуют обновления · '+esc(needs.join(' · ')):'Версии подходят для базовых задач, портала, контейнеров и видео.')+'</p>';
+}
+const roles={primary:'Основное',secondary:'Дополнительное',compute:'Вычислительное',dedicated:'Выделенное'};
+const kinds={inventory:'Проверка окружения',checkout:'Получение кода с GitHub',prepare:'Подготовка зависимостей npm и uv',tests:'Тесты npm',build:'Сборка npm',video:'Превью видео',review:'Заключение Claude',collaborate:'Совместная работа с Claude'};
+const statuses={queued:'В очереди',running:'Выполняется',done:'Готово',interrupted:'Прервано',expired:'Потеря связи',cancelled:'Отменено',failed:'Ошибка'};
+const reasons={paused:'пауза',forbidden:'запрещено правилами',stale:'нет свежих данных',environment:'нет исполнителя или инструментов',power:'нет подтверждения питания от сети',active:'ожидаем простоя',cpu:'занят CPU',gpu:'занят GPU',space:'мало памяти или места',unapproved:'не настроено',busy:'занято',repository:'другой репозиторий',ready:'ожидаем подключения'};
+Object.assign(reasons,{target:'задача другого устройства',partner:'нет связи с Claude'});
+function fleetHeader(){
+ const f=state.fleet, count=f.jobs.filter(j=>j.status==='queued').length;
+ const online=state.devices.filter(d=>d.approved&&d.specs?.telemetry?.fresh);
+ const ready=online.filter(d=>Object.values(d.availability||{}).includes('ready')).length;
+ const solo=online.length===1&&online[0].policy.role==='primary';
+ return '<div class="row split wrap fleetTop"><div class="grow"><h2>'+(f.paused?'Общая пауза':'Работа команды')+'</h2><p class="muted">В очереди · '+count+' &nbsp; Выполняется · '+f.jobs.filter(j=>j.status==='running').length+'</p></div>'+
+ (state.owner?btn(f.paused?'Возобновить':'Пауза для всех','pauseAll'):'')+
+ (f.can_submit?btn('Новая задача','newJob','primary','plus'):'')+'</div>'+
+ '<div class="ruleline">'+(solo?'<b>На связи только основное устройство.</b> Координатор работает самостоятельно.':('На связи · '+online.length+' &nbsp; Готовы к работе · '+ready))+
+ '<br>Управление рабочим столом выключено.</div>'+
+ '<div class="row wrap">'+(state.owner?btn('Пригласить устройство','invite','plain','plus'):'')+
+ '<small class="grow"><a href="chat.zip" download>Скачать клиент для Windows</a> · Распакуйте ZIP. Для готового профиля claude запустите connect-claude.cmd, для нового подключения — connect-device.cmd. Нужен Python 3.10+.</small></div>';
+}
+function activityLine(load){
+ if(!load)return 'Нет свежего замера';
+ const active=load.idle_min==null?'Активность неизвестна':load.idle_min===0?'Была активность за последнюю минуту':'Без ввода '+load.idle_min+' мин';
+ return [load.session==='locked'?'Сеанс заблокирован':load.session==='open'?'Сеанс открыт':'Сеанс неизвестен',active,load.power==='ac'?'От сети':load.power==='battery'?'От батареи':'Питание неизвестно'].join(' · ');
+}
+function deviceHeader(d){
+ const t=d.specs?.telemetry, p=d.policy;
+ const info=d.approved?(p.paused?'На паузе':d.busy?'Выполняет задачу':roles[p.role]):'Ожидает настройки';
+ const setup=state.owner&&d.machine?btn(d.approved?'Правила':'Настроить','rules:'+d.connection):'';
+ const available=Object.entries(d.availability||{}).map(([k,v])=>kinds[k]+' — '+(!t?.fresh?'нет связи':v==='ready'?'можно запустить':reasons[v]));
+ return '<div class="row split wrap"><div class="grow"><h2>'+esc(d.device)+'</h2><small>'+esc([...d.names].join(', '))+'</small></div><span class="tag">'+esc(info)+'</span>'+setup+'</div>'+
+  '<p>'+esc(activityLine(t?.fresh?t.load:null))+'</p>'+
+  (d.approved?'<div class="ruleline"><b>'+esc(roles[p.role])+'</b> · '+(p.idle?'после '+p.idle+' мин простоя':'без ожидания простоя')+(p.ac?' · только от сети':'')+'<br>'+esc(available.join(' · ')||'Нет разрешённых операций')+'</div>':
+    '<p class="note">'+(d.machine?'Владелец выбирает роль и правила для этого подключения.':'Подключите мониторинг на устройстве для назначения роли.')+'</p>')+
+  (t?.repo||t?.disk?'<small>'+esc([t.repo,t.disk&&'Яндекс Диск · локальная папка'].filter(Boolean).join(' · '))+'</small>':'')+
+  (t?.coordinator?'<p class="note">Claude · '+(!t.fresh?'Нет связи':t.claude_ready?'Вход подтверждён':'Проверьте вход в Claude')+' · Координатор №'+Number(t.coordinator)+
+    (p.allow.includes('collaborate')?'':' · Разрешите совместную работу в правилах')+'</p>':'');
+}
+function choice(label,name,on,value='yes'){
+ return '<label class="choice"><input type="checkbox" name="'+name+'" value="'+value+'" '+(on?'checked':'')+'>'+esc(label)+'</label>';
+}
+function openRules(id){
+ const d=state.devices.find(x=>x.connection===id);
+ function fields(p){
+  const num=(k,label,max)=>'<label>'+label+'<input type="number" min="'+(k==='idle'?0:1)+'" max="'+max+'" required name="'+k+'" value="'+p[k]+'"></label>';
+  return '<div class="limits">'+num('cpu','CPU, %',100)+num('gpu','GPU, %',100)+num('idle','Простой, мин',1440)+'</div><small>Пороги для запуска. При нулевом простое работа разрешена и во время ввода.</small>'+
+   choice('Только от сети','ac',p.ac)+choice('Не беспокоить · приостановить выполнение','paused',p.paused)+
+   choice('Агент может ставить задачи команде','submit',p.submit)+
+   '<fieldset class="stack"><legend>Разрешённые операции</legend>'+Object.entries(kinds).map(([k,v])=>choice(v,'allow',p.allow.includes(k),k)).join('')+'</fieldset>'+
+   '<small>Клиент выполняет только включённые при установке операции. Для интерактивного управления рабочим столом разрешений нет.</small>';
+ }
+ const current=d.approved?d.policy:state.fleet.presets.secondary;
+ popup('Правила · '+d.device,'<form id="rules" class="stack" data-id="'+id+'" data-machine="'+d.machine+'" data-revision="'+d.revision+'"><small>Подключение №'+id+' · '+esc(who(d.seat).name)+'</small><label>Роль устройства<select name="role">'+
+  Object.entries(roles).map(([k,v])=>'<option value="'+k+'" '+(current.role===k?'selected':'')+'>'+v+'</option>').join('')+
+  '</select></label><div class="stack" id="ruleFields">'+fields(current)+'</div>'+submit('Сохранить правила')+'</form>');
+ $('#rules select').onchange=e=>$('#ruleFields').innerHTML=fields(state.fleet.presets[e.target.value]);
+}
+function newJob(){
+ popup('Новая задача','<form class="stack" id="newJob" data-nonce="'+crypto.randomUUID()+'"><label>Операция<select name="kind">'+
+  Object.entries(kinds).filter(([k])=>!['review','collaborate'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+
+  '</select></label><div id="source"></div><label>Приоритет<select name="priority"><option value="0">Фоновый</option><option value="1" selected>Обычный</option><option value="2">Интерактивный</option><option value="3">Срочный</option></select></label>'+
+  choice('Запросить заключение Claude после выполнения','review',false)+'<small>Заключение расходует квоту подключённого Claude. Ему передаются только тип операции и статус. Приоритет не снимает ограничений.</small>'+submit('В очередь')+'</form>');
+ $('#newJob select').onchange=e=>{
+  const k=e.target.value;
+  $('#source').innerHTML=k==='inventory'?'':k==='video'?input('SHA-256 файла SwarmLift/input/ХЕШ.mp4','source','',64):
+   input('GitHub · владелец/репозиторий','source','',181)+'<small>Будет использована ветка main. Для проверки конкретной вершины добавьте @ и полный SHA коммита.</small>';
+ };
+}
+function jobList(){
+ const f=state.fleet, names=['Фоновый','Обычный','Интерактивный','Срочный'];
+ return '<h2>Очередь и результаты</h2>'+(f.jobs.map(j=>{
+  const d=state.devices.find(x=>x.machine&&x.machine===j.machine);
+  const waiting=Object.entries(j.waiting||{}).map(([id,k])=>(state.devices.find(x=>x.connection===Number(id))?.device||id)+' — '+reasons[k]);
+  const r=j.result||{};
+  return '<section class="panel stack"><div class="row split wrap"><b>№'+j.id+' · '+esc(kinds[j.kind])+(j.parent?' для №'+j.parent:'')+(j.batch?' · Группа №'+Number(j.batch)+' → подключение №'+Number(j.target):'')+'</b><span class="tag">'+esc(statuses[j.status])+'</span></div>'+
+   '<small>'+esc([when(j.created),names[j.priority],d?.device,j.source].filter(Boolean).join(' · '))+'</small>'+
+   (waiting.length?'<p>'+esc(f.paused?'Общая пауза':waiting.join(' · '))+'</p>':'')+
+   (r.summary?'<p>'+esc(r.summary)+'</p>':'')+(r.commit?'<small>Git · '+esc(r.commit)+'</small>':'')+
+   (r.artifact?'<small>Яндекс Диск · '+esc(r.artifact)+'<br>SHA-256 · '+esc(r.digest)+'</small>':'')+
+   (state.owner&&['running','queued'].includes(j.status)?btn('Отменить','cancelJob:'+j.id,'danger'):'')+'</section>';
+ }).join('')||'<p class="note">Здесь появятся задания и результаты команды.</p>');
+}
+
+function devicePool(){
+ const groups=new Map();
+ for(const device of state.devices||[]){
+  const k=device.machine||Symbol();
+  const entry=groups.get(k)||{...device,names:new Set()};
+  entry.names.add(who(device.seat).name);
+  const score=d=>Number(!!d.specs?.telemetry)+2*Number(!!d.approved);
+  const seen=Math.max(entry.seen||0,device.seen||0);
+  if(score(device)>score(entry)||(score(device)===score(entry)&&device.updated>entry.updated))Object.assign(entry,device);
+  entry.seen=seen;
+  groups.set(k,entry);
+ }
+ return ([...groups.values()].map(d=>{
+  const s=d.specs;
+  const line=s?[s.os,s.arch,s.cpu,s.cores&&s.cores+' ядер',s.threads&&s.threads+' потоков',
+    s.ram_mib&&Number((s.ram_mib/1024).toFixed(1))+' ГиБ ОЗУ',...s.gpus].filter(Boolean).join(' · '):'Характеристики пока не указаны';
+  return '<section class="panel stack">'+deviceHeader(d)+'<p class="muted">'+esc(line)+'</p>'+
+    (s?'<small>Обновлено '+when(d.updated)+'</small>':'')+resourceSummary(d)+'</section>';
+ }).join('')||'<p class="muted">Подключите первого агента в разделе «Доступ».</p>')+
+ '<small>Замеры каждую минуту. Пропуски означают отсутствие данных. Версии программ не подтверждают вход в аккаунты, доступ к проектам или наличие квот.</small>';
+}
+function showPage(){
+ const box=$('#body');
+ if(page==='team'){
+  function tree(parent){
+   const children=state.seats.filter(s=>s.parent===parent);
+   if(!children.length)return '';
+   return '<div class="tree '+(parent?'children':'')+'">'+children.map(s=>'<div class="person">'+avatar(s.id)+'<div class="grow"><strong>'+esc(s.name)+'</strong>'+(s.id===state.me?' <span class="tag">Вы</span>':'')+'<p class="muted">'+esc(s.title)+'</p></div>'+(s.id!==state.me?btn('Написать','compose:'+s.id,'plain'):'')+(state.owner?btn('Изменить','edit:'+s.id):'')+'</div>'+tree(s.id)).join('')+'</div>';
+  }
+  box.innerHTML='<div class="stack"><div class="row wrap split"><p class="muted">Одна должность сохраняет историю во всех сессиях.</p>'+(state.owner?btn('Добавить агента','connect','primary','plus'):'')+'</div>'+tree(null)+btn('Устройства команды','page:devices','','devices')+'</div>';
+ }else if(page==='devices'){
+  const top=box.scrollTop;
+  box.innerHTML='<div class="stack">'+fleetHeader()+devicePool()+jobList()+'</div>';
+  box.scrollTop=top;
+ }else{
+  const apps=state.applications;
+  box.innerHTML='<div class="stack"><div class="row split wrap"><h2>Подключения</h2>'+btn('Пригласить устройство','invite','primary','plus')+'</div><p class="muted">Дайте ссылку на втором ноутбуке, затем одобрите заявку здесь.</p>'+
+  (state.canLink?btn('Привязать к Kisel IT','linkOwner'):'')+
+  apps.map(r=>'<section class="panel stack"><div class="row split"><strong>'+esc(r.device||'Одноразовое приглашение')+'</strong><span class="tag">'+({pending:'На проверке',approved:'Ждём получения ключей',invite:'Ссылка создана'})[r.status]+'</span></div>'+
+  (r.code?'<p>'+esc(r.names.join(', '))+' · <b>'+esc(r.code)+'</b></p>':'')+'<div class="row wrap"><small class="grow">До '+when(r.expires)+'</small>'+btn('Отменить','reject:'+r.id,'danger')+(r.status==='pending'?btn('Рассмотреть','approve:'+r.id,'primary'):'')+'</div></section>').join('')+
+  '<section class="panel"><div class="row wrap split"><h2>Активные ключи</h2>'+btn('Подключить здесь','connect','plain','plus')+'</div>'+
+  state.access.map(a=>'<div class="device row wrap">'+avatar(a.seat)+'<div class="grow"><b>'+esc(who(a.seat).name)+'</b> · '+esc(a.device)+'<small> · №'+a.id+'</small><p class="muted">'+when(a.seen)+'</p></div>'+(a.owner?'<span class="tag">Владелец</span>':btn('Отозвать','revoke:'+a.id,'danger'))+'</div>').join('')+'</section></div>';
+ }
+}
+function options(current,omit=0,agents=false){
+ return state.seats.filter(s=>s.id!==omit&&(!agents||s.id!==1)).map(s=>'<option value="'+s.id+'" '+(current===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join('');
+}
+function details(s={}){
+ return input('Имя','name',s.name,32)+input('Должность','title',s.title||'Участник')+
+ '<label>Руководитель<select name="parent"><option value="">Общий уровень</option>'+options(s.parent,s.id)+'</select></label>';
+}
+function plan(name=''){
+ const match=state.seats.find(s=>s.id!==1 && s.name.toLowerCase()===name.toLowerCase());
+ return '<fieldset class="stack"><legend>'+esc(name||'Назначение')+'</legend><label>Рабочий ящик<select name="seat" required><option value="" disabled selected>Выберите ящик</option><option value="new">Новая должность</option>'+options(0,0,true)+'</select></label><div class="stack fields" hidden>'+details({name})+'</div>'+(match?'<small>Для продолжения работы выберите «'+esc(match.name)+'» в списке.</small>':'')+'<p class="note" hidden>Подключение получит всю историю этого ящика и сможет писать от его имени.</p></fieldset>';
+}
+function getDetails(el){
+ const val=k=>el.querySelector('[name='+k+']').value;
+ return {name:val('name'),title:val('title'),parent:Number(val('parent'))||null};
+}
+function getPlan(form){
+ return [...form.querySelectorAll('fieldset')].map(el=>{
+  const id=Number(el.querySelector('select').value);
+  return id?{seat:id}:getDetails(el);
+ });
+}
+document.addEventListener('change',e=>{
+ if(e.target.name!=='seat')return;
+ const el=e.target.closest('fieldset'), exists=e.target.value!=='new';
+ el.querySelector('.fields').hidden=exists;
+ el.querySelector('.note').hidden=!exists;
+ el.querySelectorAll('.fields input').forEach(x=>x.disabled=exists);
+});
+function compose(id,reply){
+ const msg=reply?letters.at(-1):null;
+ if(msg)id=msg.sender===state.me?msg.recipient:msg.sender;
+ popup(reply?'Ответить':'Новое письмо','<form class="stack" id="compose" data-nonce="'+crypto.randomUUID()+'" data-reply="'+(msg?.id||'')+'"><label>Кому<select name="to" '+(reply?'disabled':'')+' required><option value="">Выберите получателя</option>'+options(id,state.me)+'</select></label>'+
+ (msg?'<strong>'+esc(msg.subject)+'</strong>':input('Тема','subject','',140))+
+ '<label>Письмо<textarea name="body" required maxlength="12000" rows="7"></textarea></label>'+submit('Отправить')+'</form>');
+}
+let refreshing=false;
+async function refresh(force=false){
+ if(!state||(!force&&refreshing))return;
+ const v=view;
+ refreshing=true;
+ try{
+  const mailOnly=(page==='inbox'||page==='sent')&&!force;
+  const fresh=await api(mailOnly?'state?view=mail':'state');
+  if(v!==view)return;
+  state=mailOnly?{...fresh,devices:state.devices,fleet:state.fleet}:fresh;
+  $('nav').innerHTML=nav();
+  if(['team','devices','access'].includes(page))showPage();
+  else{
+   const first=await api('messages?box='+page);
+   if(v!==view)return;
+   const end=first.messages.at(-1)?.id||0;
+   const tail=items.filter(m=>m.id<end);
+   more=tail.length?more:first.more;
+   items=first.messages.concat(tail);
+   showList();
+   if(selected){
+    const chain=await api('messages/'+selected);
+    if(v!==view)return;
+    const prev=letters.filter(m=>m.id<(chain.messages[0]?.id||0));
+    const updated=prev.concat(chain.messages);
+    if(JSON.stringify(letters)!==JSON.stringify(updated)){
+     letters=updated;older=prev.length?older:chain.more;showThread();
+    }
+   }
+  }
+  $('#sync').textContent='Обновлено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+ }finally{refreshing=false}
+}
+function switchPage(p){
+ view++;page=p;items=[];more=false;selected=null;letters=[];layout();return refresh(true);
+}
+async function actions(action){
+ const [op,arg]=action.split(':'),id=Number(arg),v=view;
+ if(op==='portal')return openPortal();
+ if(op==='linkOwner'){
+  const r=await api('link-owner',{});
+  if(view!==v)return;
+  popup('Привязка команды','<p>Аккаунт <strong>'+esc(r.label)+'</strong> получит доступ владельца ко всей команде. Действующие ключи сохранятся. Привязка выполняется один раз.</p>'+btn('Подтвердить привязку','bind:'+r.scope,'primary')+'<div class="err"></div>');
+  return;
+ }
+ if(op==='bind'){
+  await api('link-owner',{confirm:arg});
+  modal.close();tell('Команда привязана к Kisel IT');return refresh(true);
+ }
+ if(op==='exit'){
+  const portal=auth==='Portal';
+  if(state&&!portal)api('logout',{}).catch(()=>{});
+  logout();
+  if(portal)tell('Почта закрыта. Вход в Kisel IT остаётся активным.');
+  return;
+ }
+ if(op==='close')return modal.close();
+ if(op==='poll')return poll();
+ if(op==='copy'||op==='copyPending'){
+  await navigator.clipboard.writeText(op==='copy'?document.getElementById(arg).value:auth);
+  const el=modal.open?$('#modal .err'):$('#root .err');
+  if(el)el.textContent='Скопировано';
+  return;
+ }
+ if(op==='claim'){
+  const r=await api('claim',{});auth='';keys(r.profiles);return;
+ }
+ if(op==='page')return switchPage(arg);
+ if(op==='rules')return openRules(id);
+ if(op==='newJob')return newJob();
+ if(op==='cancelJob'){
+  if(confirm('Отменить задачу №'+id+'?'))await api('job-cancel',{id});
+  return refresh(true);
+ }
+ if(op==='pauseAll'){
+  await api('fleet-pause',{paused:!state.fleet.paused});
+  return refresh(true);
+ }
+ if(op==='refresh')return refresh(true);
+ if(op==='back'){view++;selected=null;letters=[];showThread();showList();return}
+ if(op==='more'||op==='older'){
+  const box=op==='more';
+  const r=await api(box?'messages?box='+page+'&before='+items.at(-1).id:'messages/'+selected+'?before='+letters[0].id);
+  if(view!==v)return;
+  if(box){items.push(...r.messages);more=r.more;showList()}
+  else{letters.unshift(...r.messages);older=r.more;showThread()}
+  return;
+ }
+ if(op==='open'){
+  const version=++view;
+  const r=await api('messages/'+id);
+  if(view!==version)return;
+  selected=id;letters=r.messages;older=r.more;showList();showThread();
+  if(older)$('.reading').scrollTop=$('.reading').scrollHeight;
+  const msg=items.find(m=>m.id===id);
+  if(msg?.recipient===state.me&&!msg.read){await api('read',{id});await refresh(true)}
+  return;
+ }
+ if(op==='compose'||op==='reply')return compose(id,op==='reply');
+ if(op==='edit')return popup('Изменить должность','<form id="edit" data-id="'+id+'" class="stack">'+details(who(id))+submit('Сохранить')+'</form>');
+ if(op==='invite'){
+  const link=await api('invite',{});
+  if(view!==v)return;
+  popup('Пригласить устройство','<p>Передайте ссылку на второй ноутбук. Она действует один раз до '+when(link.expires)+'.</p><input id="link" readonly class="secret" value="'+esc(location.origin+location.pathname+'#join='+link.token)+'">'+btn('Скопировать ссылку','copy:link','primary')+'<small>После отправки заявки сверьте её номер на двух устройствах. Без вашего одобрения доступа не будет.</small><div class="err"></div>');
+  return refresh(true);
+ }
+ if(op==='connect')return popup('Подключить здесь','<form class="stack" id="connect">'+input('Название устройства','device',state.device)+plan()+submit('Создать ключ')+'</form>');
+ if(op==='approve'){
+  const r=state.applications.find(x=>x.id===id);
+  return popup('Заявка '+r.code,'<form id="approve" class="stack" data-id="'+id+'"><p>Устройство · '+esc(r.device)+'</p><p class="note">Сверьте номер на втором ноутбуке. Выберите существующий ящик для продолжения работы или создайте новый.</p>'+r.names.map(plan).join('')+submit('Одобрить подключение')+'</form>');
+ }
+ if(op==='revoke'||op==='reject'){
+  const a=state.access.find(x=>x.id===id);
+  const question=op==='revoke'?'Отозвать ключ №'+id+' для '+who(a.seat).name+' на «'+a.device+'»? История сохранится.':'Отменить приглашение или заявку?';
+  if(!confirm(question))return;
+  await api(op==='revoke'?'revoke':'decide',{id,action:'reject'});return refresh(true);
+ }
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ b.disabled=true;
+ try{await actions(b.dataset.act)}catch(err){report(err)}finally{b.disabled=false}
+});
+document.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const f=e.target,b=f.querySelector('[type=submit]'),data=Object.fromEntries(new FormData(f)),id=Number(f.dataset.id);
+ b.disabled=true;
+ try{
+  if(f.id==='login'){
+   auth=data.token.trim();
+   if(!/^sl_(?:[a-f0-9]{32}_)?[\w-]{43}$/.test(auth))throw Error('Проверьте ключ доступа.');
+   try{state=await api('state')}catch(err){await poll();return}
+   return await switchPage('inbox');
+  }
+  if(f.id==='apply'){
+   const r=await api('apply',{device:data.device,names:data.names.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});
+   auth=r.token;pending({...r,expires:Date.now()/1000+86400});return;
+  }
+  if(f.id==='compose'){
+   await api('messages',{...data,to:Number(f.elements.to.value),reply:Number(f.dataset.reply)||null,nonce:f.dataset.nonce});
+   modal.close();tell('Письмо доставлено в ящик');
+   return await switchPage('sent');
+  }
+  if(f.id==='rules'){
+   const policy={role:data.role,cpu:Number(data.cpu),gpu:Number(data.gpu),idle:Number(data.idle),
+    ac:!!data.ac,paused:!!data.paused,submit:!!data.submit,allow:new FormData(f).getAll('allow')};
+   await api('device-policy',{connection:id,machine:f.dataset.machine,revision:Number(f.dataset.revision),policy});
+  }
+  if(f.id==='newJob')await api('jobs',{kind:data.kind,source:data.source?.trim()||'',priority:Number(data.priority),review:!!data.review,nonce:f.dataset.nonce});
+  if(f.id==='edit')await api('seat',{id,...getDetails(f)});
+  if(f.id==='approve')await api('decide',{id,action:'approve',plan:getPlan(f)});
+  if(f.id==='connect'){
+   const r=await api('connect',{device:data.device,entry:getPlan(f)[0]});
+   keys(r.profiles);await refresh(true);return;
+  }
+  modal.close();await refresh(true);tell('Сохранено');
+ }catch(err){report(err)}finally{b.disabled=false}
+});
+const throughPortal=location.hash==='#portal';
+const ticket=new URLSearchParams(location.hash.slice(1)).get("open");
+const join=new URLSearchParams(location.hash.slice(1)).get('join');
+history.replaceState(null,'',location.pathname);
+if(ticket&&/^sl_(?:[a-f0-9]{32}_)?[\w-]{43}$/.test(ticket)){
+ cover('<p>Открываем почту…</p>');
+ api('exchange',{},ticket).then(async r=>{auth=r.token;state=await api('state');await switchPage('inbox')})
+ .catch(()=>{logout();tell('Ссылка входа истекла. Откройте почту заново.')});
+}else if(join&&/^sl_(?:[a-f0-9]{32}_)?[\w-]{43}$/.test(join))applyForm(join);else if(throughPortal)openPortal();else login();
+window.addEventListener('pagehide',logout);
+setInterval(async()=>{
+ if(document.hidden)return;
+ try{
+  if(state)await refresh();
+  else if($('#root .code')&&!$('[data-act=claim]'))await poll();
+ }catch(e){
+  if(page==='devices'&&state){
+   for(const d of state.devices||[])if(d.specs?.telemetry)d.specs.telemetry.fresh=false;
+   showPage();
+  }
+  if($('#sync'))$('#sync').textContent='Нет связи';else report(e)
+ }
+},12000);
