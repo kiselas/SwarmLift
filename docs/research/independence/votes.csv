@@ -1,0 +1,9 @@
+language,threshold,correct,wrong,withheld,errors_with_solution
+en,1,280,101,29,75
+en,6,223,38,149,27
+en,8,153,16,241,6
+en,10,49,2,359,0
+ru,1,277,102,31,70
+ru,6,189,31,190,18
+ru,8,105,10,295,3
+ru,10,25,1,384,0
