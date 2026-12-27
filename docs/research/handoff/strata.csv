@@ -1,0 +1,13 @@
+arm,stratum,tasks,failures,pct
+direct35,zero,34,1700,29.4117647
+direct35,mixed,96,2587,72.2224584
+direct4,zero,34,1700,62.5294118
+direct4,mixed,96,2587,82.9176652
+external35,zero,34,1700,8.0882353
+external35,mixed,96,2587,28.0633939
+external4,zero,34,1700,26.6235294
+external4,mixed,96,2587,47.6265945
+fresh,zero,34,1700,0.0
+fresh,mixed,96,2587,23.6449122
+own,zero,34,1700,4.7505882
+own,mixed,96,2587,12.0046386

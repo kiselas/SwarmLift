@@ -1,0 +1,9 @@
+group,control,tasks,interaction_pp,low_pp,high_pp
+Qwen-one,absent,167,9.2814371,3.2145057,15.3483686
+Qwen-one,mismatched,167,6.1377246,1.8031373,10.4723118
+DeepSeek-one,absent,137,2.7372263,-0.6561518,6.1306043
+DeepSeek-one,mismatched,137,1.6423358,-1.5766423,4.8613139
+Qwen-any4,absent,167,8.3832335,-0.3331925,17.0996595
+Qwen-any4,mismatched,167,11.3772455,2.6598676,20.0946235
+DeepSeek-any4,absent,137,2.189781,-3.3592719,7.7388339
+DeepSeek-any4,mismatched,137,1.459854,-4.9570286,7.8767367
