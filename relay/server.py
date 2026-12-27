@@ -18,6 +18,7 @@ from flask import Flask, abort, g, has_request_context, jsonify, request, send_f
 from werkzeug.exceptions import HTTPException
 
 from capabilities import AGENTS, TOOLS, gaps
+import control, events, insights
 import dispatcher
 from team_guides import TeamGuides
 from fleet import KINDS
@@ -273,7 +274,7 @@ def authenticate():
     if not path.is_file():
         denied()
     if request.method == "POST" and request.endpoint in ("hardware", "send", "invite", "attach", "apply", "claim", "ticket",
-                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device", "experts", "save_agent", "job_update"):
+                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device", "experts", "save_agent", "event_rule", "event_decision", "rate_mission", "set_policy", "approve", "job_update"):
         check_space()
     g.db = connect(path)
     g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
@@ -356,7 +357,8 @@ def home():
 def asset(name):
     if name in ("agent.py", "chat.zip"):
         return send_from_directory(ROOT, name, mimetype="application/octet-stream", as_attachment=True)
-    if name not in ("mail.js", "mail.css", "mark.svg"):
+    if name not in ("mail.js", "mail.css", "mark.svg", "control.js", "control.css",
+                    "events.js", "events.css", "insights.js", "insights.css"):
         abort(404)
     return send_from_directory(ROOT / "static", name)
 
@@ -434,7 +436,7 @@ def devices():
 
 
 def telemetry(raw, machine, stamp):
-    if not isinstance(raw, dict) or set(raw) - {"offers", "repo", "disk","coordinator","claude_ready"} != {"agents", "tools", "load"}:
+    if not isinstance(raw, dict) or set(raw) - {"offers", "repo", "disk","coordinator","claude_ready","provider"} != {"agents", "tools", "load"}:
         abort(400)
     coordinator = raw.get("coordinator", 0)
     claude_ready = raw.get("claude_ready", False)
@@ -480,7 +482,8 @@ def telemetry(raw, machine, stamp):
     history = [p for p in history if 0 <= stamp - p[0] < 900 and p[0] // 60 < stamp // 60]
     history.append([stamp, load["cpu_pct"], load.get("gpu_pct")])
     return dict(agents=agents, tools=tools, load=load, history=history[-15:],
-                offers=offers, repo=repo, disk=disk, coordinator=coordinator, claude_ready=claude_ready)
+                offers=offers, repo=repo, disk=disk, coordinator=coordinator, claude_ready=claude_ready,
+                **({"provider":control.provider(raw["provider"])} if "provider" in raw else {}))
 
 
 def hardware_fields(raw, *, partial=False):
@@ -560,6 +563,7 @@ def hardware():
     guide = guides.current()
     if guide:
         updates["team_rules"] = guide
+    mail_events.tick()
     if report and report["offers"]:
         # This is only a hint. /job-pull still checks permissions and reserves atomically.
         return dict(ok=True, pull=queue_hint(machine, report), **updates)
@@ -568,6 +572,8 @@ def hardware():
 
 guides = TeamGuides(query, one, many, lambda: now())
 fleet_overview, queue_hint, agency = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now(), guides)
+mail_events = events.mount(app,API,agency)
+insights.mount(app,API,agency)
 
 
 @app.get(API + "/team-rules")
@@ -895,7 +901,7 @@ def send():
                 to, subject, body, root or saved["id"]):
             abort(409)
         previous = bool(agency.exists("missions") and one("SELECT 1 FROM missions WHERE id=?",saved["id"]))
-        if previous != assignment:
+        if (previous and not agency.control.inbound(saved["id"])) != assignment:
             abort(409)
         return dict(id=saved["id"])
     mid = query("INSERT INTO messages(sender,recipient,subject,body,thread,sent,nonce) "
@@ -904,6 +910,8 @@ def send():
         query("UPDATE messages SET thread=? WHERE id=?", mid, mid)
     if assignment:
         agency.start(mid,to,root or mid,subject,body)
+    elif not root:
+        mail_events.incoming(mid,g.me,to)
     return dict(id=mid), 201
 
 

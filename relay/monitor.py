@@ -12,6 +12,7 @@ import sys
 import time
 
 import agent
+import providers
 from capabilities import AGENTS, TOOLS, gaps
 
 ROOT = Path(__file__).resolve().parent
@@ -69,9 +70,10 @@ def locate(name):
     return None
 
 
-def output(binary, *args):
+def output(binary, *args, for_claude=False):
     return subprocess.check_output([binary, *args], cwd=ROOT, timeout=4, stdin=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, creationflags=HIDDEN,
+                                   env=providers.environment(for_claude), stderr=subprocess.DEVNULL,
+                                   creationflags=HIDDEN,
                                    text=True, errors="replace").strip()
 
 

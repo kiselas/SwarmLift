@@ -238,6 +238,10 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                 return "partner"
             if not roster(d)[1][job["source"]]["enabled"]:
                 return "expert"
+            if step:
+                why = agency.control.reason(step,t)
+                if why:
+                    return why
             if collab.requirements(json.loads(task["request"])["environment"], t["tools"]):
                 return "environment"
         if exists("job_recovery") and one(
@@ -557,6 +561,9 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                     focus=role["focus"], scope="Apply this team specialty within the task and tool restrictions.")
                 guides.attach(payload)
                 agency.issued(payload)
+                step = agency.step(job["id"])
+                if step:
+                    agency.control.reserve(step,d["specs"]["telemetry"],payload)
             return payload
         return {}
 
@@ -566,13 +573,16 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         ensure()
         job = one("SELECT * FROM jobs WHERE id=? AND worker=? AND status='running'",
                   number(g.data.get("id")), g.user["id"])
-        if not job or job["lease"] != g.data.get("lease"):
+        if not job or job["expires"]<=now() or job["lease"] != g.data.get("lease"):
             abort(409)
         d = next((r for r in decorate(devices()) if r["connection"] == job["worker"]), None)
         policy = d["policy"] if d else DEFAULT
         why = ("paused" if paused() else "unapproved" if not d or not d["approved"]
                or job["machine"] != d["machine"] else block(
                    policy, d["specs"].get("telemetry"), job["kind"], running=True))
+        step = agency.step(job["id"])
+        if step and agency.control.revoked(step):
+            why = "denied"
         if why:
             interrupt(job, why)
             return dict(stop=True)
@@ -603,7 +613,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             else:
                 code = result.get("summary") if isinstance(result,dict) else None
                 result = dict(summary=code if code in ("ClaudeUnavailable","InvalidProposal","QuotaLimit",
-                              "EnvironmentMismatch","CommandFailed","Timeout") else "Interrupted")
+                              "EnvironmentMismatch","CommandFailed","Timeout","ProviderUnavailable",
+                              "ProviderError","BudgetExceeded","ProviderTimeout") else "Interrupted")
         if not isinstance(result, dict) or set(result) - {"artifact","commit","summary","digest"}:
             abort(400)
         for k, v in result.items():

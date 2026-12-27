@@ -182,7 +182,7 @@ const roles={primary:'Основное',secondary:'Дополнительное'
 const kinds={inventory:'Проверка окружения',checkout:'Получение кода с GitHub',prepare:'Подготовка зависимостей npm и uv',tests:'Тесты npm',build:'Сборка npm',video:'Превью видео',review:'Заключение Claude',collaborate:'Совместная работа с Claude'};
 const statuses={queued:'В очереди',running:'Выполняется',done:'Готово',interrupted:'Прервано',expired:'Потеря связи',cancelled:'Отменено',failed:'Ошибка'};
 const reasons={paused:'пауза',forbidden:'запрещено правилами',stale:'нет свежих данных',environment:'нет исполнителя или инструментов',power:'нет подтверждения питания от сети',active:'ожидаем простоя',cpu:'занят CPU',gpu:'занят GPU',space:'мало памяти или места',unapproved:'не настроено',busy:'занято',repository:'другой репозиторий',ready:'ожидаем подключения'};
-Object.assign(reasons,{invalid_plan:'Руководитель вернул некорректный план',owner:'Остановлено владельцем',expert:'роль отключена',local:'остановлено клиентом',lost:'связь прервалась',cooldown:'пауза перед повтором',target:'задача другого устройства',partner:'нет связи с Claude'});
+Object.assign(reasons,{invalid_plan:'Руководитель вернул некорректный план',owner:'Остановлено владельцем',expert:'роль отключена',local:'остановлено клиентом',lost:'связь прервалась',cooldown:'пауза перед повтором',target:'задача другого устройства',partner:'нет связи с исполнителем',denied:'нет полномочий',approval:'ждёт подтверждения шага',unpriced:'уточните модель и ставки',unmetered:'исполнитель не поддерживает лимиты',provider:'модель недоступна или запрещена',budget:'недостаточно бюджета'});
 function fleetHeader(){
  const f=state.fleet, count=f.jobs.filter(j=>j.status==='queued').length;
  const online=state.devices.filter(d=>d.approved&&d.specs?.telemetry?.fresh);
@@ -425,7 +425,7 @@ function devicePool(){
     s.ram_mib&&Number((s.ram_mib/1024).toFixed(1))+' ГиБ ОЗУ',...(s.gpus||[])].filter(Boolean).join(' · '):'Характеристики пока не указаны';
   return '<section class="panel stack">'+deviceHeader(d)+'<p class="muted">'+esc(line)+'</p>'+
     '<div class="row wrap split"><small>'+(d.updated?'Замер · '+when(d.updated):'Нет отчёта')+
-    (manual?' · Исправлено вручную · '+manual:'')+'</small>'+edit+'</div>'+expertCard(d)+resourceSummary(d)+'</section>';
+    (manual?' · Исправлено вручную · '+manual:'')+'</small>'+edit+'</div>'+ctlProvider(s?.telemetry?.provider)+expertCard(d)+resourceSummary(d)+'</section>';
  }).join('')||'<p class="muted">Подключите первого агента в разделе «Доступ».</p>')+
  '<small>Замеры каждую минуту. Пропуски означают отсутствие данных. Версии программ не подтверждают вход в аккаунты, доступ к проектам или наличие квот.</small>';
 }
@@ -512,11 +512,12 @@ function agencySection(){
     '<small>'+esc(a.devices.map(deviceLabel).join(', '))+(parent?' · Руководитель — '+esc(who(parent)?.name):'')+'</small></div>'+
     btn('Поручить','assign:'+a.id,'main','write')+'</div><div class="row wrap">'+
     btn('Почта и сессии'+(a.unread?' · '+a.unread:''),'agentMail:'+a.id,'plain')+
-    btn('Настройки и память','agentEdit:'+a.id,'plain')+'</div></div>'+branch(a.id,depth+1);
+    btn('Настройки и память','agentEdit:'+a.id,'plain')+btn('Права и бюджет','ctlPolicy:'+a.id,'plain')+'</div></div>'+branch(a.id,depth+1);
   }).join('');
  }
  return '<section class="panel stack"><div class="row wrap split"><div><div class="eyebrow">Работа по поручениям</div><h2>Мои агенты</h2></div>'+
   btn('Создать агента','agentEdit:0','main','plus')+'</div>'+
+  '<div class="row wrap">'+btn('Правила входящих','events')+btn('Подтверждения','ctlApprovals')+btn('Эффективность','insights')+'</div>'+
   (agents.length?branch(null):'<p class="note">Создайте агентов из профессий и выберите для каждого руководителя, если он нужен. У каждого будет свой ящик, память и история сессий.</p>')+
   '</section>'+(runs.length?'<section class="panel stack"><h2>Поручения и трассы</h2>'+runs.map(r=>
    '<div class="row wrap split agentRun"><div class="grow"><b>№'+r.id+' · '+esc(r.subject)+'</b><small>'+esc(who(r.lead)?.name)+' · '+when(r.created)+' · '+esc(statuses[r.status])+'</small></div>'+
@@ -575,7 +576,7 @@ async function showTrace(id,refreshing=false){
  const timed=(a,b)=>Math.max(0,b-a)+' с';
  const content='<div class="row wrap split"><b>'+esc(statuses[run.status])+' · '+timed(run.created,run.finished||now)+'</b>'+
   btn('Скачать JSON','exportTrace')+'</div><small>Ветка №'+run.thread+' · Попыток · '+spans.length+' · Объём сообщений указан в байтах. Расходы видны только при наличии отчёта клиента.</small>'+
-  spans.map(s=>{
+  (data.budget?ctlSpend(data.budget):'')+spans.map(s=>{
    const u=s.usage||{}, duration=s.started?timed(s.started,s.finished||now):'—';
    const stats=[u.input_tokens!=null?'Вход · '+u.input_tokens+' ток.':'',u.output_tokens!=null?'Выход · '+u.output_tokens+' ток.':'',
      u.cost_microusd!=null?'Оценка · $'+(u.cost_microusd/1e6).toFixed(5):''].filter(Boolean);
@@ -722,6 +723,12 @@ function switchPage(p){
 }
 async function actions(action){
  const [op,arg]=action.split(':'),id=Number(arg),v=view;
+ if(op==='events')return openEvents();
+ if(op.startsWith('event'))return eventsAction(op,arg);
+ if(op.startsWith('insight'))return insightsAction(op,arg);
+ if(op==='ctlPolicy')return ctlPolicy(id);
+ if(op==='ctlApprovals')return ctlApprovals();
+ if(op==='ctlYes'||op==='ctlNo')return ctlDecision(op,arg);
  if(op==='portal')return openPortal();
  if(op==='linkOwner'){
   const r=await api('link-owner',{});
@@ -856,6 +863,7 @@ document.addEventListener('submit',async e=>{
  const f=e.target,b=f.querySelector('[type=submit]'),data=Object.fromEntries(new FormData(f)),id=Number(f.dataset.id);
  b.disabled=true;
  try{
+  if(f.id==='controlForm')return await saveControl(f);
   if(f.id==='guideForm')return await publishGuide(f);
   if(f.id==='login'){
    auth=data.token.trim();

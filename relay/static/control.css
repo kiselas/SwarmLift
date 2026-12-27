@@ -1,0 +1,3 @@
+.ctlGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:10px}
+.ctlGrid label,.ctlGrid input,#controlForm select{min-width:0;max-width:100%}
+#controlForm small{line-height:1.55}

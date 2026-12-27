@@ -12,6 +12,7 @@ import time
 import urllib.error
 
 import agent
+import providers
 from fleet import CODE, KINDS, block
 
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -34,9 +35,35 @@ def configure(profile, repo, disk, reviewer, coordinator=0, sync=False):
                repo=repo or "", disk=str(disk.resolve()) if disk else "", reviewer=reviewer,
                coordinator=coordinator, sync=sync)
     path = config_path(profile)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(cfg))
-    temp.replace(path)
+    if path.exists():
+        previous = json.loads(path.read_text())
+        if previous.get("identity") == cfg["identity"] and "provider" in previous:
+            cfg["provider"] = providers.selection(previous)
+    _save(path, cfg)
+
+
+def _save(path, cfg):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w") as stream:
+        temp = Path(stream.name)
+        json.dump(cfg, stream)
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def set_provider(profile, kind, model, port=None):
+    """Only an explicit local action can change the model or destination."""
+    choice = providers.profile(kind, model, port)
+    path = config_path(profile)
+    if not path.is_file():
+        raise ValueError("Enable a worker first")
+    cfg = json.loads(path.read_text())
+    if (cfg.get("identity") != hashlib.sha256(agent.load(profile).encode()).hexdigest()
+            or not (cfg.get("coordinator") or cfg.get("reviewer") == "claude")):
+        raise ValueError("Enable collaboration or review for this profile first")
+    cfg["provider"] = choice
+    _save(path, cfg)
 
 
 def config_for(profile, identity):
@@ -55,17 +82,34 @@ def authenticated():
     check = agent.STORE / "claude-ready.json"
     try:
         if check.exists() and 0 <= time.time()-check.stat().st_mtime < 180:
-            return json.loads(check.read_text()) is True
-        # Do not log or persist the account, email, organization or login provider.
-        ok = json.loads(output(cli,"auth","status","--json")).get("loggedIn") is True
-        check.write_text(json.dumps(ok))
+            cached = json.loads(check.read_text())
+            return cached is True or (isinstance(cached,dict) and cached.get("ready") is True)
+        # Discard account, email and organization. Cache only the normalized auth type.
+        data = json.loads(output(cli,"auth","status","--json",for_claude=True))
+        ok = data.get("loggedIn") is True
+        check.write_text(json.dumps(dict(ready=ok,auth=providers.cli_auth(data) if ok else "unknown")))
         return ok
     except (ValueError,OSError,AttributeError,subprocess.SubprocessError):
         return False
 
 
+def provider_status(cfg):
+    choice = providers.selection(cfg)
+    if choice["kind"] != "claude-cli":
+        return providers.status(choice)
+    ready = authenticated()
+    method = "unknown"
+    if ready:
+        try:
+            auth = json.loads((agent.STORE / "claude-ready.json").read_text()).get("auth")
+            if auth in ("subscription", "api_key", "cloud"):
+                method = auth
+        except (ValueError, OSError, AttributeError):
+            pass
+    return providers.status(choice, ready, method)
+
+
 def capabilities(cfg, tools):
-    from monitor import locate
     offers = ["inventory"]
     disk = bool(cfg["disk"] and Path(cfg["disk"]).is_dir())
     if cfg["repo"] and "git" in tools:
@@ -73,7 +117,8 @@ def capabilities(cfg, tools):
         if "npm" in tools and "node" in tools and tuple(map(int, tools["node"].split("."))) >= (22, 14):
             offers.extend(["tests", "build"])
     coordinator = cfg.get("coordinator",0)
-    ready = bool((coordinator or cfg["reviewer"]) and authenticated())
+    provider = provider_status(cfg) if coordinator or cfg["reviewer"] else None
+    ready = bool(provider and provider["ready"])
     if cfg["reviewer"] == "claude" and ready:
         offers.append("review")
     if coordinator and ready:
@@ -82,7 +127,10 @@ def capabilities(cfg, tools):
         offers.append("prepare")
     if disk and "ffmpeg" in tools:
         offers.append("video")
-    return dict(offers=offers, disk=disk, repo=cfg["repo"],coordinator=coordinator,claude_ready=ready)
+    result = dict(offers=offers, disk=disk, repo=cfg["repo"],coordinator=coordinator,claude_ready=ready)
+    if provider:
+        result["provider"] = provider
+    return result
 
 
 class Stop(Exception):
@@ -123,9 +171,9 @@ def shutdown(proc):
     proc.wait(timeout=5)
 
 
-def run_command(args, cwd, guard, capture=False, prompt=None):
+def run_command(args, cwd, guard, capture=False, prompt=None, *, for_claude=False):
     guard(force=True)
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", CI="true")
+    env = dict(providers.environment(for_claude), GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", CI="true")
     for key in ("UV_PROJECT_ENVIRONMENT","UV_WORKING_DIR","UV_PROJECT","VIRTUAL_ENV"):
         env.pop(key,None)
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as source:
@@ -158,27 +206,44 @@ def file_digest(path, guard):
     return sha.hexdigest()
 
 
+def _model_args(choice):
+    return [] if choice["model"] == "default" else ["--model", choice["model"]]
+
+
 def collaborate(job, config, root, guard, usage=None):
     import collab
     from monitor import locate, snapshot
     allowed = config.get("coordinator")
-    if not allowed or job.get("sender")!=allowed or not authenticated():
+    if not allowed or job.get("sender")!=allowed:
         raise Stop()
+    choice = providers.selection(config)
+    if usage is None:
+        usage = {}
+    usage.update(provider=choice["kind"],model=choice["model"])
+    limits = providers.limits_for(job, choice)
+    if not provider_status(config)["ready"]:
+        raise providers.ProviderUnavailable()
     request=job["request"]
     collab.validate(dict(goal=request["goal"], criteria=request["criteria"],environment=request["environment"],
                          parts=[request["part"]], files=request["files"]))
     if collab.requirements(request["environment"],snapshot(cached=True)["tools"]):
         raise EnvironmentMismatch()
+    prompt = collab.prompt(request)
+    if choice["kind"] != "claude-cli":
+        text = providers.generate(choice, prompt, limits, usage, guard)
+        try:
+            return collab.parse_answer(text, request)
+        except (ValueError,TypeError,AttributeError):
+            raise InvalidProposal() from None
     # This is an empty directory outside any project. No actor-provided text on the command line.
     args = [locate("claude"),"-p","--tools","","--strict-mcp-config","--setting-sources","",
             "--disable-slash-commands","--no-session-persistence","--permission-mode","dontAsk",
-            "--output-format","json"]
-    raw=run_command(args,root,guard,True,prompt=collab.prompt(request))
+            "--output-format","json"] + _model_args(choice)
+    raw=run_command(args,root,guard,True,prompt=prompt,for_claude=True)
     try:
         response=json.loads(raw)
         if response.get("is_error") or not isinstance(response.get("result"),str):
             raise InvalidProposal()
-        answer = collab.parse_answer(response["result"], request)
         if usage is not None:
             counters = response.get("usage")
             if isinstance(counters,dict):
@@ -189,12 +254,12 @@ def collaborate(job, config, root, guard, usage=None):
             cost = response.get("total_cost_usd")
             if type(cost) in (float,int) and 0 <= cost < 10**6:
                 usage["cost_microusd"] = round(cost*1000000)
-        return answer
+        return collab.parse_answer(response["result"], request)
     except (ValueError,TypeError,AttributeError):
         raise InvalidProposal() from None
 
 
-def execute(job, config, root, guard):
+def execute(job, config, root, guard, usage=None):
     from monitor import locate, inventory
     from capabilities import gaps
     kind, src = job["kind"], job["source"]
@@ -264,8 +329,20 @@ def execute(job, config, root, guard):
         prompt = ("По-русски кратко объясни статус автоматической операции и предложи следующий шаг. "
                   "Доступен только статус, причины неизвестны. До 300 символов. "
                   + parent["kind"] + " " + parent["status"])
-        text = run_command([locate("claude"), "-p", prompt, "--tools", "", "--strict-mcp-config",
-                            "--no-session-persistence", "--output-format", "text"], root, guard, True)
+        choice = providers.selection(config)
+        limits = providers.limits_for(job, choice)
+        if usage is None:
+            usage = {}
+        usage.update(provider=choice["kind"],model=choice["model"])
+        if choice["kind"] == "claude-cli":
+            args = [locate("claude"), "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                    "--disable-slash-commands", "--no-session-persistence",
+                    "--output-format", "text"] + _model_args(choice)
+            text = run_command(args, root, guard, True, prompt=prompt,for_claude=True)
+        else:
+            if not provider_status(config)["ready"]:
+                raise providers.ProviderUnavailable()
+            text = providers.generate(choice, prompt, limits, usage, guard, json_reply=False)
         if not text:
             raise RuntimeError("No review")
         result["summary"] = "".join(c for c in " ".join(text.split()) if c.isprintable())[:500] or "—"
@@ -312,8 +389,15 @@ def poll(profile, token, config):
     identity = hashlib.sha256(token.encode()).hexdigest()
     started = checked = renewed = reported = time.monotonic()
 
+    seconds = 0
+
+    def check_time():
+        if seconds and time.monotonic() - started >= seconds:
+            raise providers.ProviderTimeout()
+
     def guard(force=False):
         nonlocal checked, renewed, reported, policy
+        check_time()
         now = time.monotonic()
         if now-started > 1800:
             raise Stop()
@@ -339,9 +423,15 @@ def poll(profile, token, config):
         if block(policy, dict(live,load=monitor.activity()), job["kind"], running=True):
             raise Stop()
 
+        check_time()
+
     answer = None
     usage = {}
     try:
+        if job["kind"] in ("collaborate", "review"):
+            choice = providers.selection(config)
+            usage.update(provider=choice["kind"], model=choice["model"])
+            seconds = providers.limits_for(job, choice)["max_seconds"]
         guard(force=True)
         # Recheck at launch. A report from even one minute ago can already be wrong.
         tools = monitor.snapshot(cached=True)
@@ -354,7 +444,7 @@ def poll(profile, token, config):
                 answer=collaborate(job,config,Path(tmp),guard,usage)
                 result={}
             else:
-                result = execute(job, config, Path(tmp), guard)
+                result = execute(job, config, Path(tmp), guard, usage)
             guard(force=True)
         status = "done"
     except Stop:
@@ -365,9 +455,9 @@ def poll(profile, token, config):
     update=dict(ticket,status=status,result=result)
     if answer is not None and status=="done":
         update["answer"]=answer
-        if usage:
-            update["usage"]=usage
-    # Retry only delivery of the completed result. Never invoke Claude twice on a lost ACK.
+    if usage:
+        update["usage"]=usage
+    # Retry only delivery of the completed result. Never invoke a provider twice on a lost ACK.
     for delay in (1, 3, 8, None):
         try:
             agent.api(token, "job-update", update)
@@ -381,3 +471,24 @@ def poll(profile, token, config):
             if delay is None:
                 raise
         time.sleep(delay)
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Configure a local worker profile")
+    parser.add_argument("-p", "--profile", required=True)
+    commands = parser.add_subparsers(dest="action", required=True)
+    model = commands.add_parser("provider", help="Select the local worker's model without testing credentials")
+    model.add_argument("--kind", choices=providers.KINDS, required=True)
+    model.add_argument("--model")
+    model.add_argument("--port", type=int, help="Local loopback port only")
+    args = parser.parse_args()
+    default = "default" if args.kind == "claude-cli" else None
+    try:
+        set_provider(args.profile, args.kind, args.model or default, args.port)
+    except (ValueError, OSError):
+        parser.error("Choose a valid model, port and previously enabled worker profile")
+
+
+if __name__ == "__main__":
+    main()

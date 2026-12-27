@@ -102,6 +102,9 @@ def load(profile, pending=False):
 
 def hardware_specs():
     """Only coarse compute capabilities. Never include machine names or serials."""
+    # agent.py is also offered as a standalone download, without worker modules.
+    env = {k:v for k,v in os.environ.items() if not k.upper().startswith(
+        ("OPENAI_", "AZURE_OPENAI_", "ANTHROPIC_", "CLAUDE_", "CLAUDECODE", "CODEX_", "OLLAMA_", "LLAMA_", "LLAMACPP_"))}
     spec = dict(os=(platform.system() + " " + platform.release()).strip()[:64],
                 arch=platform.machine(), threads=os.cpu_count())
     try:
@@ -117,15 +120,15 @@ ram_mib=($m | Measure-Object Capacity -Sum).Sum / 1MB;
 gpus=@($v | Where-Object Name -NotMatch 'Virtual Display|Remote Display|Basic Display' | ForEach-Object Name)} | ConvertTo-Json -Compress
 """
             data = subprocess.check_output(["powershell.exe", "-NoProfile", "-NonInteractive",
-                                             "-Command", script], timeout=15, stderr=subprocess.DEVNULL)
+                                             "-Command", script], timeout=15, env=env, stderr=subprocess.DEVNULL)
             spec.update(json.loads(data.decode("utf-8-sig")))
         elif sys.platform == "darwin":
             def sysctl(name):
-                return subprocess.check_output(["sysctl", "-n", name], text=True, timeout=5).strip()
+                return subprocess.check_output(["sysctl", "-n", name], text=True, timeout=5, env=env).strip()
             spec.update(ram_mib=int(sysctl("hw.memsize")) // 2**20, cores=int(sysctl("hw.physicalcpu")),
                         cpu=sysctl("machdep.cpu.brand_string"))
             cards = json.loads(subprocess.check_output(
-                ["system_profiler", "SPDisplaysDataType", "-json"], timeout=10))
+                ["system_profiler", "SPDisplaysDataType", "-json"], timeout=10, env=env))
             spec["gpus"] = [c.get("sppci_model") for c in cards.get("SPDisplaysDataType", [])]
         elif sys.platform.startswith("linux"):
             spec["ram_mib"] = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**20
@@ -135,7 +138,7 @@ gpus=@($v | Where-Object Name -NotMatch 'Virtual Display|Remote Display|Basic Di
                 spec["cpu"] = cpu[1]
             pairs = set(re.findall(r"physical id\s*:\s*(\d+).*?core id\s*:\s*(\d+)", text, re.S))
             spec["cores"] = len(pairs)
-            lines = subprocess.check_output(["lspci"], text=True, timeout=5).splitlines()
+            lines = subprocess.check_output(["lspci"], text=True, timeout=5, env=env).splitlines()
             spec["gpus"] = [x.partition(": ")[2] for x in lines if re.search("VGA compatible|3D controller|Display controller", x)]
     except (OSError, ValueError, subprocess.SubprocessError):
         pass

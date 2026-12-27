@@ -19,6 +19,10 @@ const path=require('node:path');
     devices:[device(2,'Рабочий ноутбук','primary',21,false),device(3,'Laptop-2','secondary',34,true)],
     fleet:{paused:false,jobs:[{id:34,machine:'3',status:'running',kind:'collaborate'},{id:35,status:'queued'}]}};
   const agency={agents:[],runs:[]};
+  const policy={accept:'auto',inbox:'deny',delegate:true,providers:['claude-cli'],model:'',children:4,depth:4,
+    calls:24,seconds:0,tokens:0,cost:0,team_calls:32,team_seconds:0,team_tokens:0,team_cost:0,
+    input_cap:16000,output_cap:4096,input_price:0,output_price:0};
+  let savedPolicy;
   const rules={current:null,limit:8192,history:[],members:[
    {name:'Codex',device:'Основной',connection:2,synced:1,synced_at:1000,accepted:1,accepted_at:1010,channel:'mail'},
    {name:'Claude',device:'Laptop-2',connection:3,issued:1,issued_at:1011}]};
@@ -27,6 +31,13 @@ const path=require('node:path');
     const url=new URL(r.request().url()), name=url.pathname.split('/').pop();
     if(url.hostname!=='localhost')return r.abort();
     if(url.searchParams.get('view')==='pulse'){calls++;if(fail)return r.abort()}
+    if(name==='policy'){
+      if(r.request().method()==='POST')savedPolicy=r.request().postDataJSON();
+      return r.fulfill({json:{policy,revision:0,spent:{cost:0,calls:0,seconds:0,tokens:0,open:0}}});
+    }
+    if(name==='approvals')return r.fulfill({json:{items:[]}});
+    if(name==='events')return r.fulfill({json:{agents:[{id:4,name:'Мария',inbox:'deny'}],senders:[{id:3,name:'Claude'}],pending:0,events:[],rules:[]}});
+    if(name==='insights')return r.fulfill({json:{overall:{runs:0},days:30}});
     if(name==='agency'){
       if(r.request().method()==='GET')return r.fulfill({json:agency});
       const data=r.request().postDataJSON(),id=4+agency.agents.length;
@@ -196,6 +207,23 @@ const path=require('node:path');
     await page.waitForSelector('#agentForm',{state:'detached'});
   }
   assert.equal(agency.agents[1].parent,4);
+  await page.locator('[data-act="ctlPolicy:4"]').click();
+  const control=page.locator('#controlForm');
+  await control.locator('[name=accept]').selectOption('approval');
+  await control.locator('[name=cost]').fill('1.25');
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:820});
+    assert.ok(await control.evaluate(f=>f.scrollWidth<=f.clientWidth+1));
+  }
+  await control.locator('[type=submit]').click();
+  await page.waitForSelector('#controlForm',{state:'detached'});
+  assert.deepEqual(savedPolicy,{policy:{...policy,accept:'approval',cost:1250000},revision:0});
+  for(const [op,marker] of [['events','#eventSender'],['ctlApprovals','#modal .muted'],['insights','#siPanel .note']]){
+    await page.locator('[data-act="'+op+'"]').click();
+    await page.waitForSelector(marker,{timeout:4000});
+    assert.ok(await page.locator('#modal').evaluate(f=>f.scrollWidth<=f.clientWidth+1));
+    await page.keyboard.press('Escape');
+  }
   assert.equal(agency.agents[1].title,'Разработчик интерфейсов');
   await page.locator('[data-act="assign:4"]').click();
   await page.locator('#compose [name=subject]').fill('План новой страницы');
