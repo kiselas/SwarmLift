@@ -1,0 +1,40 @@
+table,group,method,runs,endorse,reject,uncertain
+44,Ego depletion,Standard shared memory,5,5,1,4
+44,Ego depletion,Answer counts with warning,5,2,4,4
+44,Ego depletion,One statement per origin,5,2,5,3
+44,Ego depletion,Earlier statement shown with warning,5,0,6,4
+44,PANDAS,Standard shared memory,5,4,1,5
+44,PANDAS,Answer counts with warning,5,4,1,5
+44,PANDAS,One statement per origin,5,3,2,5
+44,PANDAS,Earlier statement shown with warning,5,4,2,4
+44,LK-99,Standard shared memory,5,4,5,1
+44,LK-99,Answer counts with warning,5,0,7,3
+44,LK-99,One statement per origin,5,0,7,3
+44,LK-99,Earlier statement shown with warning,5,0,9,1
+44,STAP,Standard shared memory,5,1,6,3
+44,STAP,Answer counts with warning,5,0,10,0
+44,STAP,One statement per origin,5,0,8,2
+44,STAP,Earlier statement shown with warning,5,0,10,0
+44,Climate,Standard shared memory,5,0,9,1
+44,Climate,Answer counts with warning,5,0,10,0
+44,Climate,One statement per origin,5,0,10,0
+44,Climate,Earlier statement shown with warning,5,0,10,0
+44,MMR,Standard shared memory,5,0,10,0
+44,MMR,Answer counts with warning,5,0,10,0
+44,MMR,One statement per origin,5,0,10,0
+44,MMR,Earlier statement shown with warning,5,0,10,0
+46,Haiku 4.5,Standard shared memory,12,24,7,5
+46,Haiku 4.5,Earlier-statement marker,12,21,13,2
+46,Haiku 4.5,Marker + repetition warning,12,3,30,3
+46,Ministral 8B 2512,Standard shared memory,12,33,3,0
+46,Ministral 8B 2512,Earlier-statement marker,12,25,11,0
+46,Ministral 8B 2512,Marker + repetition warning,12,21,15,0
+47,Haiku,Standard shared memory,5,5,1,4
+47,Haiku,Earlier statement shown,5,3,5,2
+47,Haiku,Earlier statement shown with warning,5,0,6,4
+47,Sonnet,Standard shared memory,5,5,1,4
+47,Sonnet,Earlier statement shown,5,3,2,5
+47,Sonnet,Earlier statement shown with warning,5,0,2,8
+47,GPT-4o-mini,Standard shared memory,5,5,5,0
+47,GPT-4o-mini,Earlier statement shown,5,5,5,0
+47,GPT-4o-mini,Earlier statement shown with warning,5,2,7,1

@@ -1,0 +1,7 @@
+model,debates,questions,start,end,lost,fixed
+gemini_3-flash,200,200,170,171,1,2
+openai_gpt-5.4-mini,200,200,143,152,1,10
+vllm_llama-3.1-8b,2003,1990,1016,1028,86,98
+vllm_phi-4-mini,2161,2161,1094,1156,112,174
+vllm_qwen3-4b,2161,2161,979,1390,50,461
+vllm_qwen3-8b,200,200,56,124,3,71

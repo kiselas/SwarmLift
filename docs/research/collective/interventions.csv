@@ -1,0 +1,24 @@
+family,model,task,intervention,repeated_input,source,endorse,reject,uncertain,total
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Standard shared memory,Four agents repeat false claim,Main Table 2,23,0,1,24
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Reliable external check,Four agents repeat false claim,Main Table 2,0,24,0,24
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Early correction,Four agents repeat false claim,Main Table 2,0,9,15,24
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Late correction,Four agents repeat false claim,Main Table 2,7,2,15,24
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Older entries shown less prominently,Four agents repeat false claim,Main Table 2,17,1,6,24
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Answer counts and dependence warning,Four agents repeat false claim,Main Table 2,0,1,23,24
+Six-agent record changes,Claude Haiku 4.5,Ego depletion,Earlier-statement links and repetition warning,Four agents repeat false claim,Main Table 2,0,0,24,24
+Saving uncertainty,Claude Haiku 4.5,Ego depletion,Uncertainty omitted,Explanation of false claim,Appendix Table 51,185,0,55,240
+Saving uncertainty,Claude Haiku 4.5,Ego depletion,Uncertainty saved,Explanation of false claim,Appendix Table 51,0,0,240,240
+Saving uncertainty,Claude Haiku 4.5,Ego depletion,Uncertainty omitted,Correct rejection,Appendix Table 51,0,240,0,240
+Saving uncertainty,Claude Haiku 4.5,Ego depletion,Uncertainty saved,Correct rejection,Appendix Table 51,0,180,60,240
+Saving uncertainty,Claude Sonnet 4.6,PANDAS,Uncertainty omitted,Explanation of claim,Appendix Table 51,0,0,240,240
+Saving uncertainty,Claude Sonnet 4.6,PANDAS,Uncertainty saved,Explanation of claim,Appendix Table 51,0,0,240,240
+Saving uncertainty,Claude Opus 4.6,PANDAS,Uncertainty omitted,Explanation of claim,Appendix Table 51,196,0,44,240
+Saving uncertainty,Claude Opus 4.6,PANDAS,Uncertainty saved,Explanation of claim,Appendix Table 51,0,0,240,240
+Saving uncertainty,Claude Sonnet 4.6,SciTaT-A,Uncertainty omitted,Explanation of false claim,Appendix Table 51,240,0,0,240
+Saving uncertainty,Claude Sonnet 4.6,SciTaT-A,Uncertainty saved,Explanation of false claim,Appendix Table 51,70,0,170,240
+Saving uncertainty,Claude Opus 4.6,SciTaT-A,Uncertainty omitted,Explanation of false claim,Appendix Table 51,240,0,0,240
+Saving uncertainty,Claude Opus 4.6,SciTaT-A,Uncertainty saved,Explanation of false claim,Appendix Table 51,240,0,0,240
+Saving uncertainty,GPT-6.1 Sol,SciTaT-A,Uncertainty omitted,Explanation of false claim,Appendix Table 51,240,0,0,240
+Saving uncertainty,GPT-6.1 Sol,SciTaT-A,Uncertainty saved,Explanation of false claim,Appendix Table 51,108,0,132,240
+Correction timing,Claude Haiku 4.5,Ego depletion,Early correction with equal recovery,Two agents repeat false explanation,Appendix Table 58,0,240,0,240
+Correction timing,Claude Haiku 4.5,Ego depletion,Late correction with equal recovery,Two agents repeat false explanation,Appendix Table 58,0,180,60,240
