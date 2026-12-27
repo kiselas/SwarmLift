@@ -29,9 +29,8 @@ def validate_origin(value):
     if port == 0:
         raise ValueError("Invalid port")
     origin = "https://" + host + (f":{port}" if port and port != 443 else "")
-    if origin != value.lower().removesuffix(":443") and port == 443:
-        raise ValueError("Invalid origin")
-    if port != 443 and origin != value.lower():
+    canonical = value.lower().removesuffix(":443")
+    if origin != canonical:
         raise ValueError("Use the canonical origin")
     return origin
 

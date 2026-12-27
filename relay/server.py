@@ -1,4 +1,4 @@
-"""Kisel IT agent mail. Run as a single small Waitress process."""
+"""SwarmLift Relay. Run as a single small Waitress process."""
 import hashlib
 import http.client
 import shutil

@@ -3,7 +3,8 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',headless:true});
+ const executablePath=process.env.CHROMIUM_PATH;
+ const browser=await chromium.launch(executablePath?{executablePath,headless:true}:{channel:'chrome',headless:true});
  try {
   const page=await browser.newPage({viewport:{width:1280,height:820}});
   const errors=[];
@@ -39,6 +40,7 @@ const path=require('node:path');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
      document.querySelector('#pulse').getBoundingClientRect().right<=innerWidth+1 &&
      document.querySelector('.list').getBoundingClientRect().height>160));
+    if(width<500)assert.ok(await page.locator('.pulseCards').evaluate(el=>el.scrollWidth===el.clientWidth));
     await page.screenshot({path:'inbox-'+width+'.png'});
   }
   await page.locator('[data-act=compose]').click();

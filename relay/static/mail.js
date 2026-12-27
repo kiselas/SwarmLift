@@ -273,7 +273,7 @@ function pulseCard(d, fleet, now){
  else if(!t)status='Без мониторинга';
  else if(!load)status='Данные устарели';
  else if(run||d.busy){
-  tone='work';status=run?'№'+run.id+' · '+(kinds[run.kind]||'В работе'):'В работе';
+  tone='work';status=run?'№'+run.id+' · '+(run.kind==='collaborate'?'Работает Claude':kinds[run.kind]||'В работе'):'В работе';
  }else if(fleet.paused||d.policy.paused)status='На паузе';
  else if(d.policy.role==='primary'){tone='ok';status='Координатор'}
  else if(t.coordinator&&!t.claude_ready&&'collaborate' in available)status='Проверьте вход в Claude';
@@ -283,7 +283,7 @@ function pulseCard(d, fleet, now){
   else status=reasons[reason]||'Нет разрешённых операций';
  }
  const pct=n=>Number.isFinite(n)?n+'%':'—';
- const power=load?.power==='ac'?'Сеть':load?.power==='battery'?'Батарея':'';
+ const power=load?.power==='ac'?'От сети':load?.power==='battery'?'Батарея':'';
  const age=d.updated?Math.max(0,now-d.updated):null;
  const ago=age==null?'':age<60?age+' с назад':age<3600?Math.floor(age/60)+' мин назад':when(d.updated);
  const metrics=load?['CPU '+pct(load.cpu_pct),'GPU '+pct(load.gpu_pct),'ОЗУ '+pct(load.ram_pct),
@@ -305,9 +305,9 @@ function showPulse(data){
  const count=status=>f.jobs.filter(j=>j.status===status).length;
  counts.textContent=list.length?[(f.paused?'Общая пауза · ':'')+online+' из '+list.length+' на связи',
     'в работе '+count('running'),'в очереди '+count('queued')].join(' · '):'Подключить устройство';
- const left=cards.scrollLeft;
+ const left=cards.scrollLeft, top=cards.scrollTop;
  cards.innerHTML=list.map(d=>pulseCard(d,f,data.server_time)).join('');
- cards.scrollLeft=left;
+ cards.scrollLeft=left;cards.scrollTop=top;
 }
 let pulseRequest=0;
 async function syncPulse(){
@@ -325,7 +325,7 @@ async function syncPulse(){
 }
 setInterval(syncPulse,5000);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){pulseRequest++;showPulse(null)}
+ if(document.hidden){pulseRequest++}
  else syncPulse();
 });
 window.addEventListener('offline',()=>{pulseRequest++;showPulse(null)});

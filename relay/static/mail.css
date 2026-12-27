@@ -47,7 +47,8 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.nav{flex
 @media(max-width:900px){#pulse{padding:9px 15px}.pulseCard{flex-basis:min(295px,100%)}}
 @media(max-width:740px){
  #pulse{padding:7px 12px 9px}.pulseTop{flex-wrap:wrap;gap:3px 8px;font-size:12px}
- .pulseLabel{font-size:13px}.pulseCard{padding:6px 10px;flex-basis:min(304px,93%)}
+ .pulseLabel{font-size:13px}.pulseCard{padding:6px 10px;flex-basis:auto;max-width:none;scroll-snap-align:none}
+ .pulseCards{flex-direction:column;max-height:180px;overflow:auto;gap:6px;scroll-snap-type:none}
  .pulseCards:not(:empty){margin-top:6px}.pulseMetrics{margin-top:1px}
  .content:has(.workspace.opened) .pulseCards{display:none}
 }

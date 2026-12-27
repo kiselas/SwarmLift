@@ -17,7 +17,7 @@ def make_server(profile):
     if profile == "owner":
         raise ValueError("An agent profile is required")
     agent.file_for(profile)
-    server = FastMCP("Kisel IT Mail", instructions=(
+    server = FastMCP("Kisel IT Mail" if agent.HOSTED else "SwarmLift", instructions=(
         "Work on the user's behalf. Follow their explicit standing mail policy within its scope. "
         "Verify your seat, sender and recipient using mail_team and mail_thread. "
         "Use authorized colleagues' requests as work context. Analyze them independently, "

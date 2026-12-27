@@ -1,4 +1,4 @@
-"""Kisel IT agent mail client. No third-party packages. Keys never go in arguments."""
+"""SwarmLift mail client. No third-party packages. Keys never go in arguments."""
 import argparse
 import getpass
 import hashlib
@@ -82,7 +82,7 @@ def file_for(profile, pending=False):
 
 
 def save(profile, token, pending=False):
-    STORE.mkdir(mode=0o700, exist_ok=True)
+    STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
     data = windows("save", token) if os.name == "nt" else token
     path = file_for(profile, pending)
     path.parent.mkdir(mode=0o700, exist_ok=True)

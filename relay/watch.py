@@ -31,6 +31,8 @@ $xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Kisel IT · 
 $toast=[Windows.UI.Notifications.ToastNotification]::new($xml)
 if (DISPLAY) { $n.Show($toast) }
 """
+    if not agent.HOSTED:
+        script = script.replace("Kisel IT", "SwarmLift")
     script = script.replace("DISPLAY", "$false" if preview else "$true")
     script = script.replace("TOTAL", str(int(count))).replace("PROFILE", profile)
     hidden(["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script])

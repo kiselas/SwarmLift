@@ -1,4 +1,8 @@
 import runpy
+import os
+import subprocess
+import sys
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +29,24 @@ class ReleaseTest(unittest.TestCase):
                     self.assertEqual(z.read("agent.py"), (dest / "agent.py").read_bytes())
                     self.assertNotIn("server.py", z.namelist())
             self.assertEqual(len(stores), 4)
+            self.assertIn(Path.home() / ".swarmlift", stores)
+
+    def test_bootstrap_new_relay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / "app"
+            release.build(dest, release.LOCAL)
+            env = dict(os.environ, HOME=tmp, USERPROFILE=tmp, MAIL_DB=str(root / "test.sqlite"))
+            def cli(*args, data=None):
+                return subprocess.run([sys.executable, "-B", *args], input=data, capture_output=True,
+                                      env=env, cwd=dest)
+            initial = cli("agent.py", "setup")
+            self.assertEqual(initial.returncode, 0, initial.stderr)
+            self.assertEqual(set(json.loads(initial.stdout)), {"owner", "codex"})
+            self.assertNotIn(b"sl_", initial.stdout)
+            self.assertEqual(cli("server.py", "init", data=initial.stdout).returncode, 0)
+            self.assertNotEqual(cli("server.py", "init", data=initial.stdout).returncode, 0)
+            self.assertNotEqual(cli("agent.py", "setup").returncode, 0)
 
     def test_reject_unsafe_destinations(self):
         for origin in ("http://example.org", "https://a@b", "https://a.example/agents/",
