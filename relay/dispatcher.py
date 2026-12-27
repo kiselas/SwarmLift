@@ -52,7 +52,7 @@ def validate_rules(rules):
         abort(400)
 
 
-def mount(app, api, query, one, many, devices, admin, number, now):
+def mount(app, api, query, one, many, devices, admin, number, now, guides):
     def ready():
         return bool(one("SELECT 1 FROM sqlite_master WHERE name='device_rules' AND type='table'"))
 
@@ -405,6 +405,7 @@ def mount(app, api, query, one, many, devices, admin, number, now):
             if job["kind"] == "collaborate":
                 task = one("SELECT * FROM collaboration WHERE job=?", job["id"])
                 payload.update(request=json.loads(task["request"]), sender=task["sender"], batch=task["batch"])
+                guides.attach(payload)
             return payload
         return {}
 
@@ -439,6 +440,7 @@ def mount(app, api, query, one, many, devices, admin, number, now):
                     collab.validate_answer(json.loads(task["request"]),answer)
                 except (ValueError,TypeError):
                     abort(400)
+                guides.returned(job, answer)
                 checksum = collab.digest(answer)
                 query("UPDATE collaboration SET answer=?,digest=? WHERE job=?",collab.encode(answer),checksum,job["id"])
                 result = dict(summary="Ответ доступен координатору",digest=checksum)

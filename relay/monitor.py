@@ -202,6 +202,45 @@ def consent(profile):
     return agent.STORE / (profile + ".monitor")
 
 
+def sync_rules(profile, token, receipt, machine):
+    """Persist as data only. Do not write to executable config, prompts or user instructions."""
+    item = receipt.get("team_rules")
+    if not item:
+        return
+    version, body = item["version"], item["body"]
+    if (type(version) is not int or version < 1 or not isinstance(body, str)
+            or len(body.encode()) > 8192 or hashlib.sha256(body.encode()).hexdigest() != item["digest"]):
+        raise ValueError("Invalid team rules")
+    identity = hashlib.sha256(token.encode()).hexdigest()
+    if consent(profile).read_text() != identity:
+        return
+    cache = agent.STORE / (profile + ".team-rules.json")
+    record = dict(version=version, digest=item["digest"], machine=machine, identity=identity)
+    saved = dict(record, body=body, confirmed=True)
+    if cache.exists():
+        try:
+            before = json.loads(cache.read_text(encoding="utf-8"))
+            if before == saved:
+                return
+            if (isinstance(before, dict) and before.get("identity")==identity
+                    and type(before.get("version")) is int and before["version"] > version):
+                return
+        except ValueError:
+            pass
+    import tempfile
+    def persist(confirmed):
+        with tempfile.NamedTemporaryFile(dir=agent.STORE,delete=False,mode="w",encoding="utf-8") as f:
+            json.dump(dict(saved, confirmed=confirmed), f, ensure_ascii=False)
+        Path(f.name).replace(cache)
+    persist(False)
+    if consent(profile).read_text() != identity:
+        return
+    answer = agent.api(token,"team-rules/confirm",dict(version=version,digest=item["digest"],
+                                                      kind="synced",machine=machine))
+    if answer.get("version")==version:
+        persist(True)
+
+
 def publish(profile, enable=False, run=True):
     marker = consent(profile)
     token = agent.load(profile)
@@ -220,7 +259,13 @@ def publish(profile, enable=False, run=True):
     if enable:
         marker.write_text(identity)
         print("Monitoring enabled", json.dumps(dict(**report, gaps=gaps(report["tools"]))))
-    elif config and run and report.get("offers") and receipt.get("pull", True):
+    if isinstance(receipt,dict) and receipt.get("team_rules"):
+        try:
+            sync_rules(profile,token,receipt,agent.machine_id(token))
+        except (KeyError, OSError, TypeError, ValueError):
+            # Keep monitoring and job delivery working. Retry unconfirmed downloads next tick.
+            pass
+    if not enable and config and run and report.get("offers") and receipt.get("pull", True):
         worker.poll(profile, token, config)
 
 

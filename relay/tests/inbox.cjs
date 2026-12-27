@@ -18,6 +18,9 @@ const path=require('node:path');
     seats:[{id:2,name:'Codex'},{id:3,name:'Claude'}],
     devices:[device(2,'Рабочий ноутбук','primary',21,false),device(3,'Laptop-2','secondary',34,true)],
     fleet:{paused:false,jobs:[{id:34,machine:'3',status:'running',kind:'collaborate'},{id:35,status:'queued'}]}};
+  const rules={current:null,limit:8192,history:[],members:[
+   {name:'Codex',device:'Основной',connection:2,synced:1,synced_at:1000,accepted:1,accepted_at:1010,channel:'mail'},
+   {name:'Claude',device:'Laptop-2',connection:3,issued:1,issued_at:1011}]};
   const letter={sender:3,recipient:2,id:1,sent:951,subject:'Итоги проверки',body:'Подготовил семь граничных примеров.'};
   await page.route('**/*',r=>{
     const url=new URL(r.request().url()), name=url.pathname.split('/').pop();
@@ -25,6 +28,16 @@ const path=require('node:path');
     if(url.searchParams.get('view')==='pulse'){calls++;if(fail)return r.abort()}
     if(name==='state')return r.fulfill({json:state});
     if(name==='messages')return r.fulfill({json:{messages:[letter],more:false}});
+    if(name==='team-rules'){
+      if(r.request().method()==='POST'){
+        const data=r.request().postDataJSON();
+        rules.current={body:data.body,version:data.base+1,published:1000};
+        rules.history.unshift(rules.current);
+        return r.fulfill({json:rules.current});
+      }
+      return r.fulfill({json:rules});
+    }
+    if(name==='1')return r.fulfill({json:rules.history.at(-1)});
     if(name==='logout')return r.fulfill({json:{ok:true}});
     return r.fulfill({path:path.resolve('static',name||'index.html')});
   });
@@ -64,6 +77,40 @@ const path=require('node:path');
   await page.waitForSelector('.fleetTop');
   const before=calls;await refresh();
   assert.equal(calls,before);
+  await page.locator('nav [data-act="page:guide"]').click();
+  await page.locator('[data-act=guideEdit]').click();
+  const field=page.locator('#guideForm textarea');
+  await field.fill('Передавайте проверяемые выводы.\nНе раскрывайте секреты. <img src=x>');
+  await page.locator('#guideForm button[type=submit]').click();
+  await page.waitForSelector('.guideBody');
+  assert.equal(await page.locator('.guideBody img').count(),0);
+  assert.equal(await page.locator('.guideMember').count(),2);
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:820});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+     document.querySelector('#body').scrollWidth<=document.querySelector('#body').clientWidth));
+    await page.screenshot({path:'rules-'+width+'.png'});
+  }
+  await page.locator('[data-act=guideEdit]').click();
+  await field.fill('Черновик');
+  rules.current={version:2,body:'Обновление в другой вкладке',published:1200};
+  rules.history.unshift(rules.current);
+  await page.evaluate(()=>refresh(true));
+  assert.equal(await field.inputValue(),'Черновик');
+  await page.locator('#guideForm button[type=submit]').click();
+  await page.waitForSelector('#guideForm .err:not(:empty)');
+  assert.equal(rules.current.version,2);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-act="guideHistory:1"]').click();
+  assert.match(await field.inputValue(),/Передавайте/);
+  await field.fill('Регламент '.repeat(60));
+  await page.locator('#guideForm button[type=submit]').click();
+  await page.locator('.guides summary').click();
+  rules.members[1].accepted=3;
+  await page.evaluate(()=>refresh(true));
+  assert.ok(await page.locator('.guideBody').isVisible());
+  await page.evaluate(()=>{state.owner=false;showGuides()});
+  assert.equal(await page.locator('[data-act=guideEdit],.guideMember').count(),0);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

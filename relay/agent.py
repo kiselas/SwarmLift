@@ -274,6 +274,7 @@ def main():
         file_for(profile)
         (STORE / (profile + ".monitor")).unlink(missing_ok=True)
         (STORE / (profile + ".worker.json")).unlink(missing_ok=True)
+        (STORE / (profile + ".team-rules.json")).unlink(missing_ok=True)
         file_for(profile).unlink(missing_ok=True)
         return
     if action == "login":

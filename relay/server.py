@@ -19,6 +19,7 @@ from werkzeug.exceptions import HTTPException
 
 from capabilities import AGENTS, TOOLS, gaps
 import dispatcher
+from team_guides import TeamGuides
 from fleet import KINDS
 
 ROOT = Path(__file__).resolve().parent
@@ -272,7 +273,7 @@ def authenticate():
     if not path.is_file():
         denied()
     if request.method == "POST" and request.endpoint in ("hardware", "send", "invite", "attach", "apply", "claim", "ticket",
-                                                         "device_policy", "job_create", "job_pull", "delegate"):
+                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide"):
         check_space()
     g.db = connect(path)
     g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
@@ -505,13 +506,55 @@ def hardware():
           "ON CONFLICT(access_id) DO UPDATE SET machine=excluded.machine,"
           "specs=excluded.specs,updated=excluded.updated", g.user["id"], machine, encoded, stamp)
     report = specs.get("telemetry")
+    updates = {}
+    guide = guides.current()
+    if guide:
+        updates["team_rules"] = guide
     if report and report["offers"]:
         # This is only a hint. /job-pull still checks permissions and reserves atomically.
-        return dict(ok=True, pull=queue_hint(machine, report))
-    return dict(ok=True)
+        return dict(ok=True, pull=queue_hint(machine, report), **updates)
+    return dict(ok=True, **updates)
 
 
-fleet_overview, queue_hint = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now())
+guides = TeamGuides(query, one, many, lambda: now())
+fleet_overview, queue_hint = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now(), guides)
+
+
+@app.get(API + "/team-rules")
+def team_rules():
+    result = guides.overview() if g.user["owner"] else dict(current=guides.current())
+    result["unread"] = one("SELECT count(*) FROM messages WHERE recipient=? AND read IS NULL", g.me)[0]
+    return result
+
+
+@app.get(API + "/team-rules/<int:version>")
+def guide_history(version):
+    admin()
+    if version >= 2**53 or not guides.exists():
+        abort(404)
+    row = one("SELECT * FROM team_guides WHERE version=?", version)
+    if not row:
+        abort(404)
+    return dict(row)
+
+
+@app.post(API + "/team-rules")
+def publish_guide():
+    admin()
+    return guides.publish(g.data)
+
+
+@app.post(API + "/team-rules/confirm")
+def confirm_guide():
+    return guides.confirm(g.data)
+
+
+def with_guide(result):
+    if not g.user["owner"]:
+        item = guides.current()
+        if item:
+            result["team_rules"] = item
+    return result
 
 
 @app.get(API + "/state")
@@ -535,6 +578,8 @@ def state():
         result["devices"] = devices()
         result["fleet"] = fleet_overview(result["devices"])
     result["server_time"] = now()
+    if request.args.get("view") != "mail":
+        with_guide(result)
     if g.user["owner"]:
         result["canLink"] = PORTAL_ENABLED and not g.scope and not g.get("portal") and not binding().exists()
         result["access"] = many("SELECT id,seat,device,owner,created,seen FROM access "
@@ -737,7 +782,8 @@ def messages():
     fields = "id" if request.args.get("fields") == "id" else "*"
     rows = many(f"SELECT {fields} FROM messages WHERE {column}=? AND id{op}? {unread} ORDER BY id {order} LIMIT 41",
                 g.me, cursor)
-    return dict(messages=rows[:40], more=len(rows)>40)
+    result = dict(messages=rows[:40], more=len(rows)>40)
+    return with_guide(result) if fields=="*" else result
 
 
 def accessible(mid):
@@ -754,7 +800,7 @@ def thread(mid):
     before = cursor_arg("before", 999999999999999)
     rows = many("SELECT * FROM messages WHERE thread=? AND (sender=? OR recipient=?) "
                 "AND id<? ORDER BY id DESC LIMIT 41", root, g.me, g.me, before)
-    return dict(messages=rows[:40][::-1], more=len(rows)>40)
+    return with_guide(dict(messages=rows[:40][::-1], more=len(rows)>40))
 
 
 @app.post(API + "/read")

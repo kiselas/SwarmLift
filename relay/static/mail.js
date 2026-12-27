@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 const root = $('#root'), modal = $('#modal');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths = {
+ guide:'M5 3h14v18H5z M8 8h8M8 12h8M8 16h5',
  devices:'M2 4h20v13H2z M8 21h8M12 17v4M5 13h3l2-5 3 6 2-4 2 3h2',
  inbox:'M3 5h18v14H3z M3 6l9 7 9-7', sent:'M3 3l19 9-19 9 4-9zM7 12h15',
  team:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
@@ -19,7 +20,7 @@ const when = t => t ? new Date(t*1000).toLocaleString('ru-RU',{day:'numeric',mon
 const hosted = document.documentElement.dataset.portal==='kisel';
 const product = hosted?'Kisel IT':'SwarmLift';
 const brand = '<a class="brand" href="'+(hosted?'/tools/agent-mail':'./')+'"><img src="mark.svg" alt="">'+product+'</a>';
-const title = {inbox:'Входящие',sent:'Отправленные',team:'Команда',devices:'Устройства',access:'Доступ'};
+const title = {inbox:'Входящие',sent:'Отправленные',team:'Команда',devices:'Устройства',guide:'Регламент',access:'Доступ'};
 let scope='', auth='', state, page='inbox', selected, letters=[], items=[], more=false, older=false, view=0, toastTimer;
 const who = id => state.seats.find(x=>x.id===id);
 const avatar = id => '<span class="avatar v'+id%4+'">'+esc(who(id).name.slice(0,2).toUpperCase())+'</span>';
@@ -45,6 +46,8 @@ async function api(path, data, secret=auth){
    if(path==='link-owner'&&res.status===401)throw Error('Сначала войдите в Kisel IT в соседней вкладке.');
    if(path==='link-owner'&&res.status===409)throw Error('У аккаунта уже есть команда. Автоматическое объединение отключено.');
    if(res.status===401 && secret===auth && state) logout();
+   if(path==='team-rules'&&res.status===409)throw Error('Кто-то уже опубликовал новую версию. Скопируйте черновик, закройте окно и обновите страницу.');
+   if(path==='team-rules'&&res.status===400)throw Error('Проверьте размер текста, отсутствие ключей и отличия от текущей версии.');
    const msg={507:'Хранилище заполнено. Обратитесь к владельцу сервиса.',400:'Проверьте заполненные поля.',401:'Ключ недействителен, отозван или истёк.',403:'Нет прав для этого действия.',404:'Запись не найдена.',409:'Имя занято, связь образует цикл или запрос уже обработан.',413:'Слишком большой объём данных.',429:'Слишком много попыток. Попробуйте через минуту.'};
    throw new Error(msg[res.status]||'Сервис временно недоступен.');
  }
@@ -69,7 +72,7 @@ function login(){
  '<form class="stack" id="login"><label>Ключ доступа<input type="password" name="token" autocomplete="off" placeholder="sl_…" required maxlength="80"></label>'+submit('Войти по ключу')+'</form><small>Ключ остаётся в памяти вкладки до выхода или обновления страницы.</small>');
 }
 function logout(){
- view++; scope=''; auth=''; state=null; items=[]; selected=null; letters=[]; modal.close(); modal.innerHTML=''; login();
+ view++; scope=''; auth=''; state=null; guideData=null; items=[]; selected=null; letters=[]; modal.close(); modal.innerHTML=''; login();
 }
 function applyForm(secret){
  auth=secret;
@@ -109,11 +112,11 @@ function nav(){
  return Object.entries(title).filter(([k])=>k!=='access'||state.owner).map(([k,label])=>{
   const count=k==='access'?pending:k==='inbox'?state.unread:0;
   return '<button class="nav '+(page===k?'active':'')+'" data-act="page:'+k+'">'+icon(k)+label+(count?'<b>'+count+'</b>':'')+'</button>';
- }).join('')+'<button class="nav mobileExit" data-act="exit">'+icon('exit')+'Выйти</button>';
+ }).join('');
 }
 function layout(){
- root.innerHTML='<div class="layout"><aside>'+brand+btn('Написать','compose','main','write')+'<nav>'+nav()+'</nav><div class="account row">'+avatar(state.me)+'<div class="grow"><b>'+esc(who(state.me).name)+'</b><small>'+esc(state.device)+'</small></div><button title="Выйти" aria-label="Выйти" data-act="exit">'+icon('exit')+'</button></div></aside>'+
- '<section class="content"><header><h1>'+title[page]+'</h1><div class="row"><span id="sync"></span>'+btn('','refresh','plain','sync')+'</div></header>'+(page==='inbox'?'<section id="pulse" aria-label="Состояние устройств"><button type="button" class="pulseTop" data-act="page:devices"><span class="pulseLabel">'+icon('devices')+'Устройства</span><span id="counts"></span><span class="pulseArrow" aria-hidden="true">→</span></button><div class="pulseCards"></div></section>':'')+'<div id="body" class="'+(['team','devices','access'].includes(page)?'page':'workspace')+'"></div></section></div>';
+ root.innerHTML='<div class="layout"><aside>'+brand+btn('Написать','compose','main','write')+'<button class="mobileExit" title="Выйти" aria-label="Выйти" data-act="exit">'+icon('exit')+'</button><nav>'+nav()+'</nav><div class="account row">'+avatar(state.me)+'<div class="grow"><b>'+esc(who(state.me).name)+'</b><small>'+esc(state.device)+'</small></div><button title="Выйти" aria-label="Выйти" data-act="exit">'+icon('exit')+'</button></div></aside>'+
+ '<section class="content"><header><h1>'+title[page]+'</h1><div class="row"><span id="sync"></span>'+btn('','refresh','plain','sync')+'</div></header>'+(page==='inbox'?'<section id="pulse" aria-label="Состояние устройств"><button type="button" class="pulseTop" data-act="page:devices"><span class="pulseLabel">'+icon('devices')+'Устройства</span><span id="counts"></span><span class="pulseArrow" aria-hidden="true">→</span></button><div class="pulseCards"></div></section>':'')+'<div id="body" class="'+(['team','devices','guide','access'].includes(page)?'page':'workspace')+'"></div></section></div>';
  $('[data-act=refresh]').ariaLabel='Обновить';
  if(page==='inbox'||page==='sent'){
   $('#body').innerHTML='<div class="list"></div><div class="reading"></div>';
@@ -341,7 +344,73 @@ function devicePool(){
  }).join('')||'<p class="muted">Подключите первого агента в разделе «Доступ».</p>')+
  '<small>Замеры каждую минуту. Пропуски означают отсутствие данных. Версии программ не подтверждают вход в аккаунты, доступ к проектам или наличие квот.</small>';
 }
+let guideData=null;
+const versionLabel=v=>v?'v'+v:'—';
+const guideDate=t=>t?when(t):'';
+function guideMember(row,current){
+ const accepted=row.accepted===current&&!!current;
+ const synced=row.synced===current&&!!current;
+ const issued=row.issued===current&&!!current;
+ const status=!current?'Нет публикации':accepted?'Подтверждено':issued?'Передано с задачей':synced?'Получено клиентом':'Ожидает';
+ const lines=[];
+ if(row.accepted)lines.push('Агент подтвердил '+versionLabel(row.accepted)+' · '+(row.channel==='job'?'в ответе на задачу':'через почту')+' · '+guideDate(row.accepted_at));
+ if(row.synced)lines.push('Сохранено клиентом '+versionLabel(row.synced)+' · '+guideDate(row.synced_at));
+ if(row.issued&&!accepted)lines.push('Выдано с задачей '+versionLabel(row.issued)+' · '+guideDate(row.issued_at));
+ return '<div class="guideMember"><div class="row wrap split"><strong>'+esc(row.name)+' · '+esc(row.device)+'</strong><span class="tag '+(accepted?'':'pendingGuide')+'">'+status+'</span></div>'+
+  '<small>Подключение №'+Number(row.connection)+(lines.length?' · '+esc(lines.join(' / ')):' · Пока без подтверждения')+'</small></div>';
+}
+function showGuides(){
+ const box=$('#body'), data=guideData;
+ if(!data){box.innerHTML='<p class="muted">Получаем регламент…</p>';return}
+ const current=data.current, version=current?.version||0, owner=state.owner, top=box.scrollTop;
+ const label=version?'Версия '+version+' · '+guideDate(current.published):'Нет публикации';
+ const members=data.members||[];
+ const total=members.filter(r=>version&&r.accepted===version).length;
+ const summary=version?'Подтвердили v'+version+' · '+total+' из '+members.length:'Версии появятся после первой публикации';
+ const body=current?.body||'';
+ const expanded=box.querySelector('details[open]')?.dataset.version===String(version);
+ const text='<div class="guideBody">'+esc(body)+'</div>';
+ const preview=body.length>480||body.split('\n').length>6?
+  '<details data-version="'+version+'"'+(expanded?' open':'')+'><summary>Читать полностью</summary>'+text+'</details>':text;
+ box.innerHTML='<div class="stack guides"><section class="panel stack"><div class="row split wrap"><div><div class="eyebrow">Работа команды</div><h2>'+esc(label)+'</h2></div>'+
+  (owner?btn(version?'Редактировать':'Создать правила','guideEdit','main','write'):'')+'</div>'+
+  (body?preview:'<p class="muted">'+(version?'Дополнительные правила сняты.':'Владелец может задать единый порядок работы для всех агентов команды.')+'</p>')+
+  '<p class="note">Правила поступают с почтой и новыми поручениями Claude. Действующие задачи сохраняют свою версию. Регламент не меняет доступы или ограничения устройств.</p></section>'+
+  (owner?'<section class="panel stack"><div class="row split wrap"><h2>Подтверждения</h2><span class="muted">'+esc(summary)+'</span></div>'+
+   members.map(r=>guideMember(r,version)).join('')+
+   '<small>Получение клиентом означает сохранение копии. Подтверждение агента приходит отдельно в ответе или через почту. Для прежних клиентов копия может отсутствовать.</small></section>'+
+   (data.history.length>1?'<section class="panel stack"><h2>История версий</h2>'+data.history.slice(1).map(h=>
+    '<div class="row split wrap"><span>v'+Number(h.version)+' · '+esc(guideDate(h.published))+'</span>'+btn('Открыть','guideHistory:'+Number(h.version))+'</div>').join('')+'</section>':''):'')+'</div>';
+ box.scrollTop=top;
+}
+function guideEdit(copy){
+ const base=guideData.current?.version||0, limit=guideData.limit;
+ const draft=(copy||guideData.current)?.body||'';
+ popup(copy?'Восстановить v'+copy.version+' как новую версию':'Правила команды',
+  '<form class="stack" id="guideForm" data-base="'+base+'"><label>Общий текст для всех агентов<textarea name="body" rows="12" maxlength="'+limit+'" placeholder="Как распределять работу и сообщать результаты">'+esc(draft)+'</textarea></label>'+
+  '<small id="guideBytes"></small><p class="note">Текст будет доступен всей команде и передан Claude с поручениями. Не добавляйте ключи, пароли и личные данные. Пустая версия снимает дополнительные правила.</p>'+
+  submit('Опубликовать v'+(base+1))+'</form>');
+ const field=$('#guideForm textarea');
+ const update=()=>{
+  const size=new TextEncoder().encode(field.value.trim()).length;
+  $('#guideBytes').textContent=size+' из '+limit+' байт · в истории сохраняются 20 последних версий';
+  $('#guideForm [type=submit]').disabled=size>limit||field.value.trim()===(guideData.current?.body||'');
+ };
+ field.oninput=update;update();
+}
+async function publishGuide(form){
+ const base=Number(form.dataset.base), body=form.elements.body.value.trim();
+ if((guideData.current?.version||0)!==base)throw Error('Версия обновилась. Скопируйте свой текст и откройте актуальную версию.');
+ if(!body&&!confirm('Опубликовать пустую версию и снять дополнительные правила?'))return;
+ const result=await api('team-rules',{base,body});
+ if(!state||!form.isConnected)return;
+ modal.close();
+ tell('Опубликована версия '+result.version);
+ await refresh(true);
+}
+
 function showPage(){
+ if(page==='guide')return showGuides();
  const box=$('#body');
  if(page==='team'){
   function tree(parent){
@@ -405,6 +474,14 @@ async function refresh(force=false){
  const v=view;
  refreshing=true;
  try{
+  if(page==='guide'){
+   const data=await api('team-rules');
+   if(v!==view)return;
+   if(data.unread!==undefined&&state.unread!==data.unread){state.unread=data.unread;$('nav').innerHTML=nav()}
+   if(JSON.stringify(data)!==JSON.stringify(guideData)){guideData=data;showGuides()}
+   $('#sync').textContent='Обновлено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+   return;
+  }
   const mailOnly=(page==='inbox'||page==='sent')&&!force;
   const fresh=await api(mailOnly?'state?view=mail':'state');
   if(v!==view)return;
@@ -434,7 +511,7 @@ async function refresh(force=false){
  }finally{refreshing=false}
 }
 function switchPage(p){
- view++;page=p;items=[];more=false;selected=null;letters=[];layout();return refresh(true);
+ view++;guideData=null;page=p;items=[];more=false;selected=null;letters=[];layout();return refresh(true);
 }
 async function actions(action){
  const [op,arg]=action.split(':'),id=Number(arg),v=view;
@@ -469,6 +546,12 @@ async function actions(action){
  }
  if(op==='page')return switchPage(arg);
  if(op==='rules')return openRules(id);
+ if(op==='guideEdit')return guideEdit();
+ if(op==='guideHistory'){
+  const copy=await api('team-rules/'+id);
+  if(view===v&&page==='guide')guideEdit(copy);
+  return;
+ }
  if(op==='newJob')return newJob();
  if(op==='cancelJob'){
   if(confirm('Отменить задачу №'+id+'?'))await api('job-cancel',{id});
@@ -528,6 +611,7 @@ document.addEventListener('submit',async e=>{
  const f=e.target,b=f.querySelector('[type=submit]'),data=Object.fromEntries(new FormData(f)),id=Number(f.dataset.id);
  b.disabled=true;
  try{
+  if(f.id==='guideForm')return await publishGuide(f);
   if(f.id==='login'){
    auth=data.token.trim();
    if(!/^sl_(?:[a-f0-9]{32}_)?[\w-]{43}$/.test(auth))throw Error('Проверьте ключ доступа.');

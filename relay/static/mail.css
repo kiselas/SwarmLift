@@ -54,3 +54,20 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.nav{flex
 }
 @media(max-width:500px){#counts{order:3;width:100%}}
 @media(max-height:555px){.pulseCards{display:none}}
+.guides{padding-bottom:18px}
+.guideBody{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.guideMember{border-top:1px solid var(--line);padding-top:13px;overflow-wrap:anywhere}
+.guideMember small{display:block;color:var(--muted);margin-top:5px}
+.pendingGuide{background:#fff0d9;color:#7a4918}
+#modal:has(#guideForm){width:min(94vw,740px)}
+#guideForm textarea{line-height:1.5;resize:vertical;min-height:145px;max-height:46dvh}
+.guides summary{cursor:pointer;color:var(--sea);font-weight:600}
+.guides details[open] summary{margin-bottom:14px}
+@media(max-width:740px){
+ aside{grid-template-columns:1fr auto auto;gap:8px}
+ .mobileExit{color:inherit;align-items:center;padding:6px}
+ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .nav{justify-content:center;min-width:0;padding:8px 1px;font-size:12px;flex-direction:row}
+ .nav b{position:static;margin:0;padding:1px 4px;max-width:30px;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:400px){.nav .ico{display:none}aside .main{padding:6px 8px}}
