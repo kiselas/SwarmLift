@@ -273,7 +273,7 @@ def authenticate():
     if not path.is_file():
         denied()
     if request.method == "POST" and request.endpoint in ("hardware", "send", "invite", "attach", "apply", "claim", "ticket",
-                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device", "experts"):
+                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device", "experts", "save_agent", "job_update"):
         check_space()
     g.db = connect(path)
     g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
@@ -567,7 +567,7 @@ def hardware():
 
 
 guides = TeamGuides(query, one, many, lambda: now())
-fleet_overview, queue_hint = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now(), guides)
+fleet_overview, queue_hint, agency = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now(), guides)
 
 
 @app.get(API + "/team-rules")
@@ -628,6 +628,10 @@ def state():
     if request.args.get("view") != "mail":
         result["devices"] = devices()
         result["fleet"] = fleet_overview(result["devices"])
+    managed = agency.ids()
+    for person in result["seats"]:
+        if person["id"] in managed:
+            person["managed"] = True
     result["server_time"] = now()
     if request.args.get("view") != "mail":
         with_guide(result)
@@ -713,7 +717,7 @@ def validate_plan(plan, count):
         if entry.get("seat"):
             sid = seat(entry["seat"])
             # Human mailbox is never available to agents.
-            if sid == 1:
+            if sid == 1 or agency.managed(sid):
                 abort(403)
             slug = one("SELECT slug FROM seats WHERE id=?", sid)[0]
             clean.append(dict(seat=sid))
@@ -798,6 +802,8 @@ def revoke():
 def edit_seat():
     admin()
     sid = seat(g.data.get("id"))
+    if agency.managed(sid):
+        abort(403)
     parent = g.data.get("parent")
     if parent is not None:
         cursor = seat(parent)
@@ -865,6 +871,11 @@ def read():
 @app.post(API + "/messages")
 def send():
     to = seat(g.data.get("to"))
+    assignment = g.data.get("assignment",False)
+    if type(assignment) is not bool:
+        abort(400)
+    if assignment and (not g.user["owner"] or not agency.managed(to)):
+        abort(403)
     if to == g.me:
         abort(400)
     nonce = field(g.data.get("nonce"), 90)
@@ -883,11 +894,16 @@ def send():
         if (saved["recipient"], saved["subject"], saved["body"], saved["thread"]) != (
                 to, subject, body, root or saved["id"]):
             abort(409)
+        previous = bool(agency.exists("missions") and one("SELECT 1 FROM missions WHERE id=?",saved["id"]))
+        if previous != assignment:
+            abort(409)
         return dict(id=saved["id"])
     mid = query("INSERT INTO messages(sender,recipient,subject,body,thread,sent,nonce) "
                 "VALUES(?,?,?,?,?,?,?)", g.me, to, subject, body, root, now(), nonce).lastrowid
     if not root:
         query("UPDATE messages SET thread=? WHERE id=?", mid, mid)
+    if assignment:
+        agency.start(mid,to,root or mid,subject,body)
     return dict(id=mid), 201
 
 

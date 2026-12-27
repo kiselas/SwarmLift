@@ -41,7 +41,7 @@ def build(dest, origin, portal=False):
         raise ValueError("Use --kisel-portal only for the hosted Kisel IT origin")
     dest.mkdir(parents=True, exist_ok=False)
     (dest / "static").mkdir()
-    for name in ("server.py", "team_guides.py", "collab.py", "dispatcher.py", "fleet.py", "capabilities.py",
+    for name in ("server.py", "agency.py", "team_guides.py", "collab.py", "dispatcher.py", "fleet.py", "capabilities.py",
                  "requirements.txt", "static/mail.js", "static/mail.css", "static/mark.svg"):
         shutil.copyfile(ROOT / name, dest / name)
     index = (ROOT / "static/index.html").read_text(encoding="utf-8")

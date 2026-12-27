@@ -98,3 +98,13 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.nav{flex
 .expertEditor input{min-width:0}
 #modal:has(#experts){width:min(94vw,650px)}
 @media(max-width:500px){.tree>.expertCard{margin-left:5px}.expertEditor{padding:10px}.expertCard .row>.grow{flex-basis:100%}}
+.agentItem,.agentRun{overflow-wrap:anywhere;border-top:1px solid var(--line);padding-top:14px;min-width:0}
+.agentItem small,.agentRun small,.agentDetail small,#taskOption small{display:block;color:var(--muted);margin:5px 0}
+.agentItem .row+.row{margin-top:5px}
+.agentItem.level1,.agentItem.level2,.agentItem.level3{border-left:3px solid #aacfc7;padding-left:14px}
+.agentItem.level1{margin-left:18px}.agentItem.level2{margin-left:36px}.agentItem.level3{margin-left:54px}
+.agentDetail summary{cursor:pointer;overflow-wrap:anywhere}
+#modal:has(#agentForm,#traceView,.agentDetail){width:min(94vw,700px)}
+#agentForm input,#agentForm select{min-width:0}
+#agentForm textarea{min-height:64px}
+@media(max-width:500px){.agentItem.level1,.agentItem.level2,.agentItem.level3{margin-left:6px;padding-left:8px}.agentItem .grow,.agentRun .grow{flex-basis:100%}.agentItem .row{gap:4px}}

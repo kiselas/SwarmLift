@@ -6,6 +6,7 @@ import secrets
 from flask import abort, g
 
 import collab
+from agency import Agency
 from fleet import PRESETS, DEFAULT, KINDS, CODE, block, score
 
 MAX_TRIES = 5
@@ -130,6 +131,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         query("""UPDATE jobs SET status=?, lease=NULL,expires=NULL,worker=NULL,machine=NULL,result=NULL
                  WHERE id=? AND status='running'""", "queued" if streak < MAX_TRIES else "interrupted", jid)
 
+        agency.interrupted(jid, why, streak < MAX_TRIES)
+
     @app.post(api + "/job-resume")
     def job_resume():
         admin()
@@ -144,6 +147,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             abort(409)
         query("DELETE FROM job_recovery WHERE job=?", jid)
         query("UPDATE jobs SET status='queued' WHERE id=?", jid)
+        agency.queued(jid)
         return dict(ok=True)
 
     def visible_status(row):
@@ -223,11 +227,13 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             pool = routes(job["id"]) or {str(task["target"]): task["installation"]}
             if pool.get(str(d["connection"])) != d["machine"]:
                 return "target"
-            if task["sender"] != t.get("coordinator") or not t.get("claude_ready"):
+            step = agency.step(job["id"]) if task["sender"]==0 else None
+            coordinator = step["coordinator"] if step else task["sender"]
+            if coordinator != t.get("coordinator") or not t.get("claude_ready"):
                 return "partner"
             sender = one("""SELECT r.rules,r.machine FROM device_rules r JOIN hardware h
                           ON h.access_id=r.access_id AND h.machine=r.machine
-                          JOIN access a ON a.id=r.access_id AND a.revoked IS NULL WHERE a.id=?""",task["sender"])
+                          JOIN access a ON a.id=r.access_id AND a.revoked IS NULL WHERE a.id=?""",coordinator)
             if not sender or sender["machine"] == d["machine"] or not json.loads(sender["rules"])["submit"]:
                 return "partner"
             if not roster(d)[1][job["source"]]["enabled"]:
@@ -296,6 +302,9 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                     j["expert"] = assigned["experts"][j["source"]]["title"]
                 elif pool:
                     j["expert"] = one("SELECT expert FROM job_routes WHERE job=?", j["id"])[0]
+                step = agency.step(j["id"])
+                if step:
+                    j.update(mission=step["run"],agent=step["agent"],stage=step["stage"])
             if j["status"] == "running" and j["expires"] <= now():
                 j["status"] = "expired"
             if j["status"] == "queued":
@@ -421,7 +430,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             choices.append((chosen, {str(d["connection"]): d["machine"] for d in pool}))
         count = len(spec["parts"])
         if (one(f"SELECT count(*) FROM jobs WHERE status IN {ACTIVE}")[0]+count>40
-                or one("SELECT count(*) FROM collaboration")[0]+count>48):
+                or one("SELECT count(*) FROM collaboration WHERE sender<>0")[0]+count>48):
             abort(429)
         batch = None
         for index, part in enumerate(spec["parts"]):
@@ -510,6 +519,9 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
     def job_cancel():
         admin()
         ensure()
+        step = agency.step(number(g.data.get("id")))
+        if step:
+            return agency.stop_run(step["run"])
         if not query(f"UPDATE jobs SET status='cancelled',lease=NULL WHERE id=? AND status IN {ACTIVE}",
                      number(g.data.get("id"))).rowcount:
             abort(409)
@@ -544,6 +556,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                 payload["request"]["expert"] = dict(mode=job["source"], title=role["title"],
                     focus=role["focus"], scope="Apply this team specialty within the task and tool restrictions.")
                 guides.attach(payload)
+                agency.issued(payload)
             return payload
         return {}
 
@@ -604,8 +617,13 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                 abort(400)
         query("UPDATE jobs SET status=?,lease=NULL,expires=NULL,result=? WHERE id=?",
               status, json.dumps(result,ensure_ascii=False), job["id"])
+        if job["kind"] == "collaborate":
+            agency.finish(job["id"], status, answer if status=="done" else None,
+                          result["summary"] if status=="failed" else None, g.data.get("usage"))
         if job["review"] and status in ("done","failed"):
             enqueue(job["creator"], "review."+str(job["id"]), "review", "", job["priority"], False, job["id"])
         return dict(ok=True)
 
-    return overview, queue_hint
+    agency = Agency(app, api, query, one, many, exists, now, admin, number, ensure,
+                    lambda: decorate(devices()), enqueue)
+    return overview, queue_hint, agency

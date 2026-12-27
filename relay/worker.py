@@ -158,7 +158,7 @@ def file_digest(path, guard):
     return sha.hexdigest()
 
 
-def collaborate(job, config, root, guard):
+def collaborate(job, config, root, guard, usage=None):
     import collab
     from monitor import locate, snapshot
     allowed = config.get("coordinator")
@@ -178,7 +178,18 @@ def collaborate(job, config, root, guard):
         response=json.loads(raw)
         if response.get("is_error") or not isinstance(response.get("result"),str):
             raise InvalidProposal()
-        return collab.parse_answer(response["result"], request)
+        answer = collab.parse_answer(response["result"], request)
+        if usage is not None:
+            counters = response.get("usage")
+            if isinstance(counters,dict):
+                for key in ("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens"):
+                    value = counters.get(key)
+                    if type(value) is int and 0 <= value < 10**12:
+                        usage[key] = value
+            cost = response.get("total_cost_usd")
+            if type(cost) in (float,int) and 0 <= cost < 10**6:
+                usage["cost_microusd"] = round(cost*1000000)
+        return answer
     except (ValueError,TypeError,AttributeError):
         raise InvalidProposal() from None
 
@@ -329,6 +340,7 @@ def poll(profile, token, config):
             raise Stop()
 
     answer = None
+    usage = {}
     try:
         guard(force=True)
         # Recheck at launch. A report from even one minute ago can already be wrong.
@@ -339,7 +351,7 @@ def poll(profile, token, config):
         guard(force=True)
         with tempfile.TemporaryDirectory(prefix="kisel-job-", dir=agent.STORE) as tmp:
             if job["kind"] == "collaborate":
-                answer=collaborate(job,config,Path(tmp),guard)
+                answer=collaborate(job,config,Path(tmp),guard,usage)
                 result={}
             else:
                 result = execute(job, config, Path(tmp), guard)
@@ -353,6 +365,8 @@ def poll(profile, token, config):
     update=dict(ticket,status=status,result=result)
     if answer is not None and status=="done":
         update["answer"]=answer
+        if usage:
+            update["usage"]=usage
     # Retry only delivery of the completed result. Never invoke Claude twice on a lost ACK.
     for delay in (1, 3, 8, None):
         try:
