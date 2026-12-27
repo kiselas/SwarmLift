@@ -180,6 +180,19 @@ class DispatchTest(unittest.TestCase):
         self.report(self.codex,"a"*32,idle_min=0)
         self.assertTrue(self.api(self.codex,"job-update",dict(job,status="running"))["stop"])
 
+    def test_pause_while_running_preserves_id_and_blocks_new_leases(self):
+        self.onboard()
+        self.api(self.owner,"jobs",self.job("build"))
+        job=self.api(self.codex,"job-pull",{})
+        self.api(self.owner,"fleet-pause",dict(paused=True))
+        self.assertTrue(self.api(self.codex,"job-update",dict(job,status="running"))["stop"])
+        with patch("server.now",return_value=server.now()+65):
+            self.assertEqual(self.api(self.codex,"job-pull",{}),{})
+            self.api(self.owner,"fleet-pause",dict(paused=False))
+            again=self.api(self.codex,"job-pull",{})
+            self.assertEqual(job["id"],again["id"])
+            self.assertNotEqual(job["lease"],again["lease"])
+
     def test_monitor_avoids_pulls_when_work_not_possible(self):
         self.onboard()
         def hint(**kw):

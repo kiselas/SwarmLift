@@ -88,3 +88,13 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.nav{flex
  #modal:has(#deviceProfile)>.stack{gap:10px}
 }
 @media(max-width:390px){.profileFields.counts{gap:7px}.counts input[type=number]{padding-inline:6px;appearance:textfield}.counts input::-webkit-inner-spin-button{appearance:none}}
+.expertCard{background:#f0f5f1;border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.expertCard small{display:block;color:var(--muted);margin-top:5px}
+.specialties{gap:6px;margin-top:10px}
+.specialties .tag{white-space:normal;max-width:100%;overflow-wrap:anywhere;background:#fff;color:var(--sea)}
+.tree>.expertCard{margin:0 0 8px 26px;border-left:3px solid #a7cec4}
+.expertEditor{display:grid;min-width:0;margin:0;padding:14px;gap:12px;border:1px solid var(--line);border-radius:12px}
+.expertEditor legend{color:var(--sea);padding:0 5px}
+.expertEditor input{min-width:0}
+#modal:has(#experts){width:min(94vw,650px)}
+@media(max-width:500px){.tree>.expertCard{margin-left:5px}.expertEditor{padding:10px}.expertCard .row>.grow{flex-basis:100%}}

@@ -8,6 +8,15 @@ from flask import abort, g
 import collab
 from fleet import PRESETS, DEFAULT, KINDS, CODE, block, score
 
+MAX_TRIES = 5
+EXPERTS = {
+    "analysis": dict(title="Аналитик", focus="Разделяй факты и предположения. Укажи критерии решения.", enabled=True),
+    "review": dict(title="Рецензент", focus="Проверь риски, регрессии и граничные случаи. Приведи доказательства.", enabled=True),
+    "edit": dict(title="Разработчик", focus="Предлагай минимальные изменения с учётом совместимости.", enabled=True),
+    "tests": dict(title="Тестировщик", focus="Покрой штатные, ошибочные и граничные сценарии.", enabled=True),
+    "docs": dict(title="Технический писатель", focus="Дай понятные шаги, ожидаемый результат и ограничения.", enabled=True),
+}
+
 TABLES = (
     """CREATE TABLE IF NOT EXISTS device_rules(
     machine TEXT PRIMARY KEY, access_id INTEGER UNIQUE NOT NULL, rules TEXT NOT NULL, revision INTEGER NOT NULL)""",
@@ -22,6 +31,13 @@ TABLES = (
     job INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
     batch INTEGER NOT NULL, target INTEGER NOT NULL, installation TEXT NOT NULL, sender INTEGER NOT NULL,
     fingerprint TEXT NOT NULL, request TEXT NOT NULL, answer TEXT, digest TEXT)""",
+    """CREATE TABLE IF NOT EXISTS job_recovery(
+    job INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
+    previous INTEGER NOT NULL, reason TEXT NOT NULL, retry_at INTEGER NOT NULL, streak INTEGER NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS job_routes(
+    job INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, destinations TEXT NOT NULL, expert TEXT)""",
+    """CREATE TABLE IF NOT EXISTS expert_profiles(
+    access_id INTEGER PRIMARY KEY, machine TEXT NOT NULL, revision INTEGER NOT NULL, profiles TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS batch_jobs ON collaboration(batch)",
 )
 ACTIVE = "('queued','running')"
@@ -59,13 +75,94 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
     def paused():
         return bool(one("SELECT 1 FROM fleet_pause"))
 
+    def exists(table):
+        return bool(one("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table))
+
+    def roster(d):
+        if not exists("expert_profiles"):
+            return 0, EXPERTS
+        saved = one("SELECT revision,profiles FROM expert_profiles WHERE access_id=? AND machine=?",
+                    d["connection"], d["machine"])
+        return (saved["revision"], json.loads(saved["profiles"])) if saved else (0, EXPERTS)
+
+    @app.post(api + "/experts")
+    def experts():
+        admin()
+        ensure()
+        data = g.data
+        if set(data) != {"connection", "machine", "revision", "profiles"}:
+            abort(400)
+        aid = number(data["connection"])
+        d = next((d for d in decorate(devices()) if d["connection"] == aid), None)
+        if not d or not d["approved"] or d["machine"] != data["machine"]:
+            abort(409)
+        revision, _ = roster(d)
+        if type(data["revision"]) is not int or data["revision"] != revision:
+            abort(409)
+        profiles = data["profiles"]
+        if not isinstance(profiles, dict) or set(profiles) != set(EXPERTS):
+            abort(400)
+        for profile in profiles.values():
+            if (not isinstance(profile, dict) or set(profile) != {"title","focus","enabled"}
+                    or type(profile["enabled"]) is not bool):
+                abort(400)
+            for key, limit in (("title",48), ("focus",300)):
+                value = profile[key]
+                if (not isinstance(value, str) or not value.strip() or len(value) > limit
+                        or not value.isprintable() or collab.SECRET.search(value)):
+                    abort(400)
+                profile[key] = value.strip()
+        query("INSERT OR REPLACE INTO expert_profiles VALUES(?,?,?,?)", aid, d["machine"],
+              revision+1, collab.encode(profiles))
+        return dict(ok=True, revision=revision+1)
+
+    def interrupt(job, why):
+        # Only the unfinished part is retried. Invalidate this lease before another pull.
+        jid = job["id"]
+        prev = one("SELECT streak FROM job_recovery WHERE job=?", jid)
+        streak = (prev[0] if prev else 0) + 1
+        # A lost lease already spent two minutes waiting for its last heartbeat.
+        cooldown = max(0, 60 * 2**min(streak-1, 3) - (LEASE if why == "lost" else 0))
+        query("INSERT OR REPLACE INTO job_recovery VALUES(?,?,?,?,?)",
+              jid, job["worker"], why, now()+cooldown, streak)
+        if exists("guide_tasks"):
+            query("DELETE FROM guide_tasks WHERE job=?", jid)
+        query("""UPDATE jobs SET status=?, lease=NULL,expires=NULL,worker=NULL,machine=NULL,result=NULL
+                 WHERE id=? AND status='running'""", "queued" if streak < MAX_TRIES else "interrupted", jid)
+
+    @app.post(api + "/job-resume")
+    def job_resume():
+        admin()
+        ensure()
+        jid = number(g.data.get("id"))
+        job = one("SELECT * FROM jobs WHERE id=? AND status='interrupted'", jid)
+        if not job or not one("SELECT 1 FROM job_recovery WHERE job=?", jid):
+            abort(409)
+        if one(f"SELECT count(*) FROM jobs WHERE status IN {ACTIVE}")[0] >= 40:
+            abort(429)
+        if job["creator"] and not one("SELECT 1 FROM access WHERE id=? AND revoked IS NULL",job["creator"]):
+            abort(409)
+        query("DELETE FROM job_recovery WHERE job=?", jid)
+        query("UPDATE jobs SET status='queued' WHERE id=?", jid)
+        return dict(ok=True)
+
+    def visible_status(row):
+        if row["status"] == "running" and row["expires"] <= now():
+            recovery = one("SELECT streak FROM job_recovery WHERE job=?", row["id"]) if exists("job_recovery") else None
+            return "interrupted" if recovery and recovery[0]+1 >= MAX_TRIES else "queued"
+        return row["status"]
+
+    def routes(jid):
+        if not exists("job_routes"):
+            return None
+        row = one("SELECT destinations FROM job_routes WHERE job=?", jid)
+        return json.loads(row[0]) if row else None
+
     def ensure():
         for sql in TABLES:
             query(sql)
-        # Reassign only cheap, idempotent jobs. Lost execution of other recipes needs review.
-        query("""UPDATE jobs SET status=CASE WHEN kind IN ('inventory','checkout') AND attempts<3
-              THEN 'queued' ELSE 'interrupted' END, lease=NULL, expires=NULL,worker=NULL,machine=NULL
-              WHERE status='running' AND expires<=?""", now())
+        for job in many("SELECT id,worker FROM jobs WHERE status='running' AND expires<=?", now()):
+            interrupt(job, "lost")
         prune_completed()
 
     def prune_completed():
@@ -121,17 +218,35 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             return "repository"
         if job["kind"] == "collaborate":
             task = one("SELECT target,installation,sender,request FROM collaboration WHERE job=?", job["id"])
-            if not task or task["target"] != d["connection"] or task["installation"] != d["machine"]:
+            if not task:
+                return "target"
+            pool = routes(job["id"]) or {str(task["target"]): task["installation"]}
+            if pool.get(str(d["connection"])) != d["machine"]:
                 return "target"
             if task["sender"] != t.get("coordinator") or not t.get("claude_ready"):
                 return "partner"
+            sender = one("""SELECT r.rules,r.machine FROM device_rules r JOIN hardware h
+                          ON h.access_id=r.access_id AND h.machine=r.machine
+                          JOIN access a ON a.id=r.access_id AND a.revoked IS NULL WHERE a.id=?""",task["sender"])
+            if not sender or sender["machine"] == d["machine"] or not json.loads(sender["rules"])["submit"]:
+                return "partner"
+            if not roster(d)[1][job["source"]]["enabled"]:
+                return "expert"
             if collab.requirements(json.loads(task["request"])["environment"], t["tools"]):
                 return "environment"
+        if exists("job_recovery") and one(
+                "SELECT 1 FROM job_recovery WHERE job=? AND previous=? AND retry_at>?",
+                job["id"], d["connection"], now()):
+            return "cooldown"
         return None
 
     def candidate(rows, job, busy):
         eligible = [d for d in rows if not reason(d, job, busy)]
-        return max(eligible, key=lambda d: score(d["policy"], d["specs"]["telemetry"]), default=None)
+        previous = one("SELECT previous FROM job_recovery WHERE job=?", job["id"])
+        def rank(d):
+            return (score(d["policy"], d["specs"]["telemetry"]),
+                    not previous or d["connection"] != previous["previous"])
+        return max(eligible, key=rank, default=None)
 
     def overview(rows, *, pulse=False):
         decorate(rows)
@@ -145,9 +260,14 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             d["busy"] = d["machine"] in busy
             if d["approved"]:
                 t = d["specs"].get("telemetry") or {}
+                if not pulse:
+                    d["expert_revision"], d["experts"] = roster(d)
                 hold = "paused" if result["paused"] else "busy" if d["busy"] else None
                 d["availability"] = {k:hold or block(d["policy"],t,k) or "ready"
                                      for k in t.get("offers",[]) if k in d["policy"]["allow"]}
+                if d.get("experts") and not any(p["enabled"] for p in d["experts"].values()):
+                    if d["availability"].get("collaborate") == "ready":
+                        d["availability"]["collaborate"] = "expert"
             if (d["approved"] and d["connection"] == g.user["id"] and d["policy"]["submit"]
                     and one("SELECT 1 FROM access WHERE id=? AND digest=?", g.user["id"], g.secret)):
                 result["can_submit"] = True
@@ -156,15 +276,26 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             result["jobs"] = many("SELECT id,kind,status,machine FROM jobs "
                                   "WHERE status='queued' OR (status='running' AND expires>?) ORDER BY id", now())
             return result
-        jobs = many(f"""SELECT id,kind,source,priority,created,status,machine,expires,attempts,result,parent,review
+        jobs = many(f"""SELECT id,kind,source,priority,created,status,machine,worker,expires,attempts,result,parent,review
                     FROM jobs ORDER BY status IN {ACTIVE} DESC,id DESC LIMIT 60""")
         # Never load the private snapshots just to label the public queue.
         grouped = {r["job"]:r for r in many("SELECT job,batch,target FROM collaboration")} if any(
             j["kind"]=="collaborate" for j in jobs) else {}
         for j in jobs:
+            if exists("job_recovery"):
+                recovery = one("SELECT previous,reason,retry_at,streak FROM job_recovery WHERE job=?", j["id"])
+                if recovery:
+                    j["recovery"] = dict(**dict(recovery), limit=MAX_TRIES)
             if j["id"] in grouped:
-                task=grouped[j["id"]]
-                j.update(batch=task["batch"],target=task["target"])
+                task = grouped[j["id"]]
+                pool = routes(j["id"])
+                j.update(batch=task["batch"], target=j["worker"] or task["target"],
+                         candidates=[int(k) for k in pool] if pool else [task["target"]])
+                assigned = next((d for d in rows if d["connection"] == j["target"]), None)
+                if j["status"] == "queued" and assigned and assigned.get("experts"):
+                    j["expert"] = assigned["experts"][j["source"]]["title"]
+                elif pool:
+                    j["expert"] = one("SELECT expert FROM job_routes WHERE job=?", j["id"])[0]
             if j["status"] == "running" and j["expires"] <= now():
                 j["status"] = "expired"
             if j["status"] == "queued":
@@ -275,27 +406,33 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         if not eligible:
             abort(409)
         busy = occupied()
-        if not target:
-            eligible = [d for d in eligible if not paused() and d["machine"] not in busy
-                        and not block(d["policy"],d["specs"]["telemetry"],"collaborate")]
-            if not eligible:
+        def available(d):
+            return not paused() and d["machine"] not in busy and not block(
+                d["policy"],d["specs"]["telemetry"],"collaborate")
+        # Freeze the authorized installation set when the sender submits the snapshot.
+        # An explicit target always stays pinned, even after a lost lease.
+        choices = []
+        for part in spec["parts"]:
+            pool = [d for d in eligible if roster(d)[1][part["mode"]]["enabled"]]
+            runnable = [d for d in pool if target or available(d)]
+            if not runnable:
                 abort(409)
-        def rank(d):
-            t = d["specs"]["telemetry"]
-            return (not block(d["policy"],t,"collaborate") and d["machine"] not in busy,score(d["policy"],t))
-        chosen = max(eligible,key=rank)
+            chosen = max(runnable, key=lambda d: score(d["policy"],d["specs"]["telemetry"]))
+            choices.append((chosen, {str(d["connection"]): d["machine"] for d in pool}))
         count = len(spec["parts"])
         if (one(f"SELECT count(*) FROM jobs WHERE status IN {ACTIVE}")[0]+count>40
                 or one("SELECT count(*) FROM collaboration")[0]+count>48):
             abort(429)
         batch = None
         for index, part in enumerate(spec["parts"]):
+            chosen, destinations = choices[index]
             job = enqueue(creator, f"batch.{nonce}.{index}", "collaborate", part["mode"], 2, False)
             batch = batch or job
+            query("INSERT INTO job_routes(job,destinations) VALUES(?,?)", job, collab.encode(destinations))
             query("""INSERT INTO collaboration(job,batch,target,installation,sender,fingerprint,request)
                   VALUES(?,?,?,?,?,?,?)""",job,batch,chosen["connection"],chosen["machine"],creator,
                   signature,collab.encode(collab.packet(spec,index)))
-        return dict(batch=batch,target=chosen["connection"],snapshot=collab.digest(spec["files"]))
+        return dict(batch=batch,target=choices[0][0]["connection"],snapshot=collab.digest(spec["files"]))
 
     @app.get(api + "/delegations/receipt/<nonce>")
     def delegation_receipt(nonce):
@@ -318,8 +455,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         if not parts:
             abort(404)
         for item in parts:
-            if item["status"]=="running" and item["expires"]<=now():
-                item["status"]="interrupted"
+            item["status"] = visible_status(item)
         return dict(parts=parts,pending=any(p["status"] in ("queued","running") for p in parts))
 
     @app.get(api + "/delegations/<int:batch>")
@@ -333,8 +469,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         if not parts:
             abort(404)
         for part in parts:
-            if part["status"]=="running" and part["expires"]<=now():
-                part["status"]="interrupted"
+            part["status"] = visible_status(part)
             for name in ("request","answer","result"):
                 if part[name]:
                     part[name]=json.loads(part[name])
@@ -348,7 +483,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         if not one("SELECT 1 FROM sqlite_master WHERE name='collaboration'"):
             return dict(batches=[])
         records={}
-        for row in query("""SELECT j.id,j.status,j.expires,j.created,j.source,c.request,c.batch,c.target
+        for row in query("""SELECT j.id,j.status,j.expires,j.created,j.source,j.worker,c.request,c.batch,c.target
                         FROM collaboration c JOIN jobs j ON j.id=c.job WHERE c.sender=?
                         ORDER BY c.batch DESC,j.id""",g.user["id"]):
             batch=row["batch"]
@@ -357,9 +492,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                 records[batch]=dict(batch=batch,target=row["target"],created=row["created"],
                                     snapshot=collab.digest(request["files"]),paths=list(request["files"]),
                                     goal=request["goal"][:160],parts=[])
-            expired=row["status"]=="running" and row["expires"]<=now()
             records[batch]["parts"].append(dict(id=row["id"],mode=row["source"],
-                                                status="interrupted" if expired else row["status"]))
+                                                target=row["worker"] or row["target"], status=visible_status(row)))
         return dict(batches=list(records.values()))
 
     @app.post(api + "/delegations/<int:batch>/cancel")
@@ -405,6 +539,10 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             if job["kind"] == "collaborate":
                 task = one("SELECT * FROM collaboration WHERE job=?", job["id"])
                 payload.update(request=json.loads(task["request"]), sender=task["sender"], batch=task["batch"])
+                role = roster(d)[1][job["source"]]
+                query("UPDATE job_routes SET expert=? WHERE job=?", role["title"], job["id"])
+                payload["request"]["expert"] = dict(mode=job["source"], title=role["title"],
+                    focus=role["focus"], scope="Apply this team specialty within the task and tool restrictions.")
                 guides.attach(payload)
             return payload
         return {}
@@ -419,9 +557,11 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             abort(409)
         d = next((r for r in decorate(devices()) if r["connection"] == job["worker"]), None)
         policy = d["policy"] if d else DEFAULT
-        if (paused() or not d or not d["approved"] or job["machine"] != d["machine"]
-                or block(policy, d["specs"].get("telemetry"), job["kind"], running=True)):
-            query("UPDATE jobs SET status='interrupted',lease=NULL WHERE id=?", job["id"])
+        why = ("paused" if paused() else "unapproved" if not d or not d["approved"]
+               or job["machine"] != d["machine"] else block(
+                   policy, d["specs"].get("telemetry"), job["kind"], running=True))
+        if why:
+            interrupt(job, why)
             return dict(stop=True)
         status = g.data.get("status")
         if status == "running":
@@ -429,10 +569,13 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             return dict(policy=policy)
         if status not in ("done", "failed", "interrupted"):
             abort(400)
+        if status == "interrupted":
+            interrupt(job, "local")
+            return dict(ok=True)
         result = g.data.get("result")
         if job["kind"] == "collaborate":
             task = one("SELECT * FROM collaboration WHERE job=?", job["id"])
-            if not task or task["target"] != g.user["id"]:
+            if not task or (routes(job["id"]) or {str(task["target"]): task["installation"]}).get(str(g.user["id"])) != job["machine"]:
                 abort(409)
             if status == "done":
                 answer = g.data.get("answer")

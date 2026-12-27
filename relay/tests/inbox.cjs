@@ -28,6 +28,15 @@ const path=require('node:path');
     if(url.searchParams.get('view')==='pulse'){calls++;if(fail)return r.abort()}
     if(name==='state')return r.fulfill({json:state});
     if(name==='messages')return r.fulfill({json:{messages:[letter],more:false}});
+    if(name==='experts'){
+      const input=r.request().postDataJSON(), row=state.devices[0];
+      assert.equal(input.connection,row.connection);
+      assert.equal(input.machine,row.machine);
+      assert.equal(input.revision,row.expert_revision);
+      row.expert_revision++;
+      row.experts=input.profiles;
+      return r.fulfill({json:{ok:true}});
+    }
     if(name==='device-profile'){
       const input=r.request().postDataJSON(), row=state.devices[0];
       assert.equal(input.connection,row.connection);
@@ -116,6 +125,42 @@ const path=require('node:path');
   await page.waitForSelector('#deviceProfile',{state:'detached'});
   assert.deepEqual(dev.profile.overrides,{});
   assert.equal(dev.device,'ThinkPad');
+  dev.experts=Object.fromEntries(['analysis','review','edit','tests','docs'].map((m,i)=>[m,{
+    enabled:true,title:['Аналитик','Рецензент','Разработчик','Тестировщик','Технический писатель'][i],
+    focus:'Учитывай требования проекта'
+  }]));
+  dev.expert_revision=0;
+  dev.policy.allow=['collaborate'];
+  state.seats[0].parent=null;
+  state.seats[1].parent=2;
+  state.fleet.jobs=[{id:42,kind:'collaborate',batch:42,created:990,status:'queued',target:3,
+    attempts:1,priority:2,expert:'Разработчик',recovery:{previous:3,retry_at:1050,reason:'local'},
+    waiting:{3:'cooldown'}}];
+  await page.evaluate(()=>refresh(true));
+  assert.match(await page.locator('#body').innerText(),/пауза перед повтором/);
+  await page.locator('[data-act="experts:3"]').click();
+  await page.locator('[name=editTitle]').fill('Разработчик интерфейсов');
+  await page.locator('[name=testsOn]').uncheck();
+  await page.evaluate(()=>refresh(true));
+  for(const width of [1280,390,320]){
+   await page.setViewportSize({width,height:820});
+   assert.ok(await page.locator('#experts').evaluate(f=>f.scrollWidth<=f.clientWidth+1));
+  }
+  await page.locator('#experts [type=submit]').click();
+  await page.waitForSelector('#experts',{state:'detached'});
+  assert.equal(dev.experts.tests.enabled,false);
+  assert.equal(dev.experts.edit.title,'Разработчик интерфейсов');
+  await page.locator('nav [data-act="page:team"]').click();
+  await page.waitForSelector('.expertCard');
+  assert.match(await page.locator('.expertCard').innerText(),/Разработчик интерфейсов/);
+  assert.equal(await page.locator('.specialties .tag').count(),4);
+  await page.waitForSelector('#toast',{state:'hidden',timeout:8500});
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:820});
+    assert.ok(await page.evaluate(()=>document.querySelector('#body').scrollWidth<=document.querySelector('#body').clientWidth));
+    await page.screenshot({path:'experts-'+width+'.png'});
+  }
+  state.fleet.jobs=[];
   state.devices=[];
   await page.locator('nav [data-act="page:guide"]').click();
   await page.locator('[data-act=guideEdit]').click();

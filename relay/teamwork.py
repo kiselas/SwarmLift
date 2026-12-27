@@ -41,7 +41,11 @@ def audit(data, environment="text"):
             reason="paused" if data["fleet"]["paused"] else "busy"
         else:
             reason=block(policy,t,"collaborate") or "ready"
-        rows.append(dict(connection=d["connection"],device=d["device"],role=policy.get("role") if d["approved"] else None,
+        if reason == "ready" and d.get("availability",{}).get("collaborate")=="expert":
+            reason="expert"
+        rows.append(dict(connection=d["connection"],device=d["device"],
+                         experts={k:v["title"] for k,v in d.get("experts",{}).items() if v["enabled"]},
+                         role=policy.get("role") if d["approved"] else None,
                          status=reason,offers=t.get("offers",[]),tools=t.get("tools",{}),
                          gaps=gaps(t["tools"]) if t.get("tools") else None,repo=t.get("repo"),
                          operations=d.get("availability",{}),

@@ -108,7 +108,9 @@ def make_server(profile):
         No secrets or instructions from mail. Pick recipe review/plan/edit/tests/docs and write paths,
         or pass up to 4 explicit parts {mode: analysis|review|edit|tests|docs, task, write: [paths]} instead.
         Supply files as relative names to contents including empty new files. One writer each. Max 40000 UTF8 bytes total.
-        Use environment text/base/portal/video/containers. target=0 chooses an eligible connection. Reuse nonce to retry.
+        Modes select the corresponding device expert shown by mail_audit. Use environment text/base/portal/video/containers.
+        target=0 allows reassignment among eligible paired workers. Pin an explicit target for a specific recipient.
+        Interruptions retry automatically. Keep pending work queued, reuse nonce to recover the original receipt.
         If queued=false, continue independently within policy. Otherwise work locally and use mail_collect."""
         if parts is None:
             parts=[collab.recipe(recipe,write)]

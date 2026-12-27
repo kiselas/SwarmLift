@@ -46,6 +46,7 @@ async function api(path, data, secret=auth){
    if(path==='link-owner'&&res.status===401)throw Error('Сначала войдите в Kisel IT в соседней вкладке.');
    if(path==='link-owner'&&res.status===409)throw Error('У аккаунта уже есть команда. Автоматическое объединение отключено.');
    if(res.status===401 && secret===auth && state) logout();
+   if(path==='experts'&&res.status===409)throw Error('Роли или устройство изменились. Откройте настройки снова.');
    if(path==='device-profile'&&res.status===409)throw Error('Карточка изменилась. Закройте её и откройте заново.');
    if(path==='device-profile'&&res.status===400)throw Error('Проверьте название, числа и список видеокарт. До 16 карт, по 128 символов.');
    if(path==='team-rules'&&res.status===409)throw Error('Кто-то уже опубликовал новую версию. Скопируйте черновик, закройте окно и обновите страницу.');
@@ -177,7 +178,7 @@ const roles={primary:'Основное',secondary:'Дополнительное'
 const kinds={inventory:'Проверка окружения',checkout:'Получение кода с GitHub',prepare:'Подготовка зависимостей npm и uv',tests:'Тесты npm',build:'Сборка npm',video:'Превью видео',review:'Заключение Claude',collaborate:'Совместная работа с Claude'};
 const statuses={queued:'В очереди',running:'Выполняется',done:'Готово',interrupted:'Прервано',expired:'Потеря связи',cancelled:'Отменено',failed:'Ошибка'};
 const reasons={paused:'пауза',forbidden:'запрещено правилами',stale:'нет свежих данных',environment:'нет исполнителя или инструментов',power:'нет подтверждения питания от сети',active:'ожидаем простоя',cpu:'занят CPU',gpu:'занят GPU',space:'мало памяти или места',unapproved:'не настроено',busy:'занято',repository:'другой репозиторий',ready:'ожидаем подключения'};
-Object.assign(reasons,{target:'задача другого устройства',partner:'нет связи с Claude'});
+Object.assign(reasons,{expert:'роль отключена',local:'остановлено клиентом',lost:'связь прервалась',cooldown:'пауза перед повтором',target:'задача другого устройства',partner:'нет связи с Claude'});
 function fleetHeader(){
  const f=state.fleet, count=f.jobs.filter(j=>j.status==='queued').length;
  const online=state.devices.filter(d=>d.approved&&d.specs?.telemetry?.fresh);
@@ -239,15 +240,54 @@ function newJob(){
    input('GitHub · владелец/репозиторий','source','',181)+'<small>Будет использована ветка main. Для проверки конкретной вершины добавьте @ и полный SHA коммита.</small>';
  };
 }
+const expertModes={analysis:'Анализ',edit:'Разработка',review:'Проверка',tests:'Тесты',docs:'Документация'};
+function expertCard(d,team=false){
+ if(!d.experts)return '';
+ const people=Object.entries(d.experts).filter(([,p])=>p.enabled);
+ const coordinator=d.specs?.telemetry?.coordinator;
+ const route=coordinator?'Координатор · '+(state.devices.find(r=>r.connection===coordinator)?.device||'№'+coordinator):'Координатор не подключён';
+ const allowed=d.policy.allow?.includes('collaborate');
+ return '<div class="expertCard"><div class="row wrap split"><div class="grow"><b>'+esc(team?d.device:who(d.seat)?.name)+' · '+people.length+' из '+Object.keys(expertModes).length+'</b>'+
+ '<small>'+esc(allowed?route:'Совместная работа выключена в правилах устройства')+'</small></div>'+
+ (state.owner?btn('Эксперты','experts:'+d.connection):'')+'</div><div class="row wrap specialties">'+
+ people.map(([mode,p])=>'<span class="tag" title="'+esc(expertModes[mode]+' · '+p.focus)+'">'+esc(p.title)+'</span>').join('')+'</div></div>';
+}
+function openExperts(id){
+ const d=state.devices.find(r=>r.connection===id);
+ if(!d?.experts||!state.owner)return;
+ const cards=Object.entries(expertModes).map(([mode,label])=>{
+  const p=d.experts[mode];
+  return '<fieldset class="expertEditor"><legend>'+label+'</legend>'+
+   choice('Участвует в работе',mode+'On',p.enabled)+input('Профессия',mode+'Title',p.title)+
+   input('На что обратить внимание',mode+'Focus',p.focus,300)+'</fieldset>';
+ });
+ popup('Эксперты · '+d.device,'<form id="experts" class="stack" data-id="'+id+'" data-machine="'+esc(d.machine)+'" data-revision="'+d.expert_revision+'">'+
+  '<p class="note">Задача выбирает роль по типу работы. Все роли используют один профиль агента, его доступы и общую очередь устройства. Настройки применяются при следующей выдаче.</p>'+
+  cards.join('')+submit('Сохранить роли')+'</form>');
+}
+function recoveryLine(j){
+ const r=j.recovery;
+ if(!r)return '';
+ const previous=state.devices.find(d=>d.connection===r.previous);
+ const waiting=j.status==='queued'&&r.retry_at>state.server_time;
+ const reason=reasons[r.reason]||'задача приостановлена';
+ const label=previous?.device||'№'+r.previous;
+ const info=j.status==='interrupted'?'Достигнут предел повторов. Проверьте устройство.':
+  waiting?'Следующая попытка на этом устройстве после '+when(r.retry_at)+'.':
+  j.status==='queued'?'Ждёт свободного исполнителя.':'';
+ return '<div class="ruleline">'+esc('Запусков · '+j.attempts+' · '+label+' — '+reason+'. '+info)+
+  (j.status==='interrupted'&&state.owner?btn('Возобновить','resumeJob:'+j.id):'')+'</div>';
+}
 function jobList(){
  const f=state.fleet, names=['Фоновый','Обычный','Интерактивный','Срочный'];
  return '<h2>Очередь и результаты</h2>'+(f.jobs.map(j=>{
   const d=state.devices.find(x=>x.machine&&x.machine===j.machine);
   const waiting=Object.entries(j.waiting||{}).map(([id,k])=>(state.devices.find(x=>x.connection===Number(id))?.device||id)+' — '+reasons[k]);
   const r=j.result||{};
-  return '<section class="panel stack"><div class="row split wrap"><b>№'+j.id+' · '+esc(kinds[j.kind])+(j.parent?' для №'+j.parent:'')+(j.batch?' · Группа №'+Number(j.batch)+' → подключение №'+Number(j.target):'')+'</b><span class="tag">'+esc(statuses[j.status])+'</span></div>'+
-   '<small>'+esc([when(j.created),names[j.priority],d?.device,j.source].filter(Boolean).join(' · '))+'</small>'+
-   (waiting.length?'<p>'+esc(f.paused?'Общая пауза':waiting.join(' · '))+'</p>':'')+
+  const route=j.status==='queued'&&j.candidates?.length>1?' · Подходят подключения '+j.candidates.map(c=>'№'+c).join(', '):' → подключение №'+Number(j.target);
+  return '<section class="panel stack"><div class="row split wrap"><b>№'+j.id+' · '+esc(kinds[j.kind])+(j.parent?' для №'+j.parent:'')+(j.batch?' · Группа №'+Number(j.batch)+route:'')+'</b><span class="tag">'+esc(statuses[j.status])+'</span></div>'+
+   '<small>'+esc([when(j.created),names[j.priority],d?.device,j.expert||j.source].filter(Boolean).join(' · '))+'</small>'+
+   recoveryLine(j)+(waiting.length?'<p>'+esc(f.paused?'Общая пауза':waiting.join(' · '))+'</p>':'')+
    (r.summary?'<p>'+esc(r.summary)+'</p>':'')+(r.commit?'<small>Git · '+esc(r.commit)+'</small>':'')+
    (r.artifact?'<small>Яндекс Диск · '+esc(r.artifact)+'<br>SHA-256 · '+esc(r.digest)+'</small>':'')+
    (state.owner&&['running','queued'].includes(j.status)?btn('Отменить','cancelJob:'+j.id,'danger'):'')+'</section>';
@@ -381,7 +421,7 @@ function devicePool(){
     s.ram_mib&&Number((s.ram_mib/1024).toFixed(1))+' ГиБ ОЗУ',...(s.gpus||[])].filter(Boolean).join(' · '):'Характеристики пока не указаны';
   return '<section class="panel stack">'+deviceHeader(d)+'<p class="muted">'+esc(line)+'</p>'+
     '<div class="row wrap split"><small>'+(d.updated?'Замер · '+when(d.updated):'Нет отчёта')+
-    (manual?' · Исправлено вручную · '+manual:'')+'</small>'+edit+'</div>'+resourceSummary(d)+'</section>';
+    (manual?' · Исправлено вручную · '+manual:'')+'</small>'+edit+'</div>'+expertCard(d)+resourceSummary(d)+'</section>';
  }).join('')||'<p class="muted">Подключите первого агента в разделе «Доступ».</p>')+
  '<small>Замеры каждую минуту. Пропуски означают отсутствие данных. Версии программ не подтверждают вход в аккаунты, доступ к проектам или наличие квот.</small>';
 }
@@ -457,7 +497,8 @@ function showPage(){
   function tree(parent){
    const children=state.seats.filter(s=>s.parent===parent);
    if(!children.length)return '';
-   return '<div class="tree '+(parent?'children':'')+'">'+children.map(s=>'<div class="person">'+avatar(s.id)+'<div class="grow"><strong>'+esc(s.name)+'</strong>'+(s.id===state.me?' <span class="tag">Вы</span>':'')+'<p class="muted">'+esc(s.title)+'</p></div>'+(s.id!==state.me?btn('Написать','compose:'+s.id,'plain'):'')+(state.owner?btn('Изменить','edit:'+s.id):'')+'</div>'+tree(s.id)).join('')+'</div>';
+   return '<div class="tree '+(parent?'children':'')+'">'+children.map(s=>'<div class="person">'+avatar(s.id)+'<div class="grow"><strong>'+esc(s.name)+'</strong>'+(s.id===state.me?' <span class="tag">Вы</span>':'')+'<p class="muted">'+esc(s.title)+'</p></div>'+(s.id!==state.me?btn('Написать','compose:'+s.id,'plain'):'')+(state.owner?btn('Изменить','edit:'+s.id):'')+'</div>'+
+    state.devices.filter(d=>d.seat===s.id&&d.experts).map(d=>expertCard(d,true)).join('')+tree(s.id)).join('')+'</div>';
   }
   box.innerHTML='<div class="stack"><div class="row wrap split"><p class="muted">Одна должность сохраняет историю во всех сессиях.</p>'+(state.owner?btn('Добавить агента','connect','primary','plus'):'')+'</div>'+tree(null)+btn('Устройства команды','page:devices','','devices')+'</div>';
  }else if(page==='devices'){
@@ -599,6 +640,11 @@ async function actions(action){
   if(view===v&&page==='guide')guideEdit(copy);
   return;
  }
+ if(op==='experts')return openExperts(id);
+ if(op==='resumeJob'){
+  await api('job-resume',{id});
+  return refresh(true);
+ }
  if(op==='newJob')return newJob();
  if(op==='cancelJob'){
   if(confirm('Отменить задачу №'+id+'?'))await api('job-cancel',{id});
@@ -673,6 +719,12 @@ document.addEventListener('submit',async e=>{
    await api('messages',{...data,to:Number(f.elements.to.value),reply:Number(f.dataset.reply)||null,nonce:f.dataset.nonce});
    modal.close();tell('Письмо доставлено в ящик');
    return await switchPage('sent');
+  }
+  if(f.id==='experts'){
+   const profiles=Object.fromEntries(Object.keys(expertModes).map(k=>[k,{
+    enabled:!!data[k+'On'],title:data[k+'Title'].trim(),focus:data[k+'Focus'].trim()
+   }]));
+   await api('experts',{connection:id,machine:f.dataset.machine,revision:Number(f.dataset.revision),profiles});
   }
   if(f.id==='deviceProfile')await api('device-profile',deviceChanges(f,data));
   if(f.id==='rules'){

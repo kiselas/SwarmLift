@@ -273,7 +273,7 @@ def authenticate():
     if not path.is_file():
         denied()
     if request.method == "POST" and request.endpoint in ("hardware", "send", "invite", "attach", "apply", "claim", "ticket",
-                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device"):
+                                                         "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device", "experts"):
         check_space()
     g.db = connect(path)
     g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
