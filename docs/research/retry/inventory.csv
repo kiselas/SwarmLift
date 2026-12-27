@@ -1,0 +1,128 @@
+dataset,agent,effort,model,tasks,runs,minimum,maximum,balanced,passed,missing_cost
+TB,Factory Droid,,claude-opus-4-5-20251101@anthropic,89,445,5,5,1,281,445
+TB,Factory Droid,,claude-opus-4-6@anthropic,89,445,5,5,1,311,445
+TB,Factory Droid,,gemini-3-pro-preview@google,89,445,5,5,1,272,445
+TB,Factory Droid,,gpt-5.2@openai,89,444,4,5,0,289,444
+TB,Factory Droid,,gpt-5.3-codex@openai,89,445,5,5,1,344,445
+TB,Junie,,gemini-3-flash-preview@gemini,89,445,5,5,1,286,445
+TB,TerminalBenchAgent,,claude-sonnet-4-5@anthropic,89,445,5,5,1,207,445
+TB,ante,,gemini-3-pro-preview@Google,89,444,4,5,0,288,444
+TB,aone-agent,,Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8@modelscope,89,442,2,5,0,121,442
+TB,claude-code,,GLM-4.7@z-ai,89,445,5,5,1,148,445
+TB,claude-code,,claude-haiku-4-5-20251001@anthropic,89,438,4,5,0,121,42
+TB,claude-code,,claude-opus-4-1-20250805@anthropic,89,437,4,5,0,152,39
+TB,claude-code,,claude-opus-4-5-20251101@anthropic,89,445,5,5,1,232,445
+TB,claude-code,,claude-opus-4-6@anthropic,89,445,5,5,1,258,445
+TB,claude-code,,claude-sonnet-4-5-20250929@anthropic,89,437,4,5,0,173,51
+TB,claude-code,,minimax-m2.1@minimax,89,445,5,5,1,163,445
+TB,claude-code-enhanced,,claude-opus-4-6@anthropic,89,398,1,5,0,263,43
+TB,codex,,gpt-5-codex@openai,89,436,4,5,0,193,269
+TB,codex,,gpt-5-mini@openai,89,437,4,5,0,138,26
+TB,codex,,gpt-5-nano@openai,89,440,4,5,0,51,17
+TB,codex,,gpt-5.1-codex-max@openai,89,445,5,5,1,269,445
+TB,codex,,gpt-5.1-codex-mini@openai,89,445,5,5,1,192,50
+TB,codex,,gpt-5.1-codex@openai,89,445,5,5,1,257,54
+TB,codex,,gpt-5.2@openai,89,445,5,5,1,280,445
+TB,codex,,gpt-5@openai,89,439,4,5,0,217,31
+TB,deepagent-harbor,,gpt-5.2-codex@openai,89,433,2,5,0,293,433
+TB,final,,claude-4.5-sonnet@anthropic,89,322,1,5,0,75,322
+TB,forge,,gemini-3.1-pro-preview@Google,89,445,5,5,1,349,445
+TB,gemini-cli,,gemini-2.5-flash@gemini,89,439,4,5,0,68,34
+TB,gemini-cli,,gemini-2.5-pro@gemini,89,437,4,5,0,86,56
+TB,gemini-cli,,gemini-3-flash-preview@Google,89,445,5,5,1,211,6
+TB,gemini-cli,,gemini-3-flash-preview@google,89,445,5,5,1,227,445
+TB,goose,,claude-haiku-4-5@anthropic,89,445,5,5,1,158,445
+TB,goose,,claude-opus-4-5@anthropic,89,442,4,5,0,239,442
+TB,goose,,claude-sonnet-4-5@anthropic,89,445,5,5,1,192,445
+TB,ii-agent-simple,,gemini-3-pro-preview@gemini,89,445,5,5,1,275,445
+TB,judy,,claude-opus-4.6@anthropic,89,445,5,5,1,320,445
+TB,letta-code,,claude-opus-4-5@anthropic,89,445,5,5,1,263,445
+TB,letta-code,,gemini-3-pro-preview@google,89,445,5,5,1,249,445
+TB,letta-code,,gpt-5.1-codex@openai,89,445,5,5,1,238,445
+TB,mini-swe-agent,,claude-haiku-4-5-20251001@anthropic,89,444,4,5,0,132,16
+TB,mini-swe-agent,,claude-opus-4-1-20250805@anthropic,89,444,4,5,0,156,16
+TB,mini-swe-agent,,claude-sonnet-4-5-20250929@anthropic,89,442,4,5,0,188,23
+TB,mini-swe-agent,,gemini-2.5-flash@gemini,89,445,5,5,1,76,14
+TB,mini-swe-agent,,gemini-2.5-pro@gemini,89,444,4,5,0,116,10
+TB,mini-swe-agent,,gpt-5-codex@openai,89,444,4,5,0,184,19
+TB,mini-swe-agent,,gpt-5-mini@openai,89,445,5,5,1,99,12
+TB,mini-swe-agent,,gpt-5-nano@openai,89,445,5,5,1,31,7
+TB,mini-swe-agent,,gpt-5@openai,89,445,5,5,1,151,13
+TB,mini-swe-agent,,grok-4-0709@xai,89,445,5,5,1,113,178
+TB,mini-swe-agent,,grok-code-fast-1@xai,89,445,5,5,1,115,22
+TB,mini-swe-agent,,openai/gpt-oss-120b@together_ai,89,445,5,5,1,63,4
+TB,mini-swe-agent,,openai/gpt-oss-20b@together_ai,89,445,5,5,1,15,3
+TB,mux,,claude-opus-4-5@anthropic,89,89,1,1,0,52,89
+TB,mux,,claude-opus-4-6@anthropic,89,445,5,5,1,296,445
+TB,mux,,gpt-5.2@openai,89,89,1,1,0,54,89
+TB,mux,,gpt-5.3-codex@openai,89,445,5,5,1,305,445
+TB,opencode,,claude-opus-4-5@anthropic,89,89,1,1,0,46,89
+TB,openhands,,Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8@together_ai,89,443,3,5,0,113,9
+TB,openhands,,claude-haiku-4-5-20251001@anthropic,89,444,4,5,0,62,26
+TB,openhands,,claude-opus-4-1-20250805@anthropic,89,445,5,5,1,164,5
+TB,openhands,,claude-opus-4-5-20251101@anthropic,89,445,5,5,1,231,445
+TB,openhands,,claude-sonnet-4-5-20250929@anthropic,89,443,4,5,0,188,5
+TB,openhands,,gemini-2.5-flash@gemini,89,445,5,5,1,73,9
+TB,openhands,,gemini-2.5-pro@gemini,89,445,5,5,1,73,10
+TB,openhands,,gpt-5-mini@openai,89,445,5,5,1,130,17
+TB,openhands,,gpt-5-nano@openai,89,444,4,5,0,44,18
+TB,openhands,,gpt-5@openai,89,445,5,5,1,195,11
+TB,openhands,,grok-4-0709@xai,89,444,4,5,0,121,108
+TB,openhands,,moonshotai/Kimi-K2-Instruct-0905@together_ai,89,445,5,5,1,119,14
+TB,ruley,,gemini-3-pro-preview@Google,89,445,5,5,1,277,445
+TB,ruley,,gpt-5.3-codex@OpenAI,89,445,5,5,1,313,445
+TB,sage,,gemini-3-pro-preview@Google,89,445,5,5,1,290,445
+TB,simple_codex,,gpt-5.3-codex@openai,89,443,4,5,0,332,443
+TB,spoox-m,,gpt-5-mini@openai,89,445,5,5,1,155,445
+TB,terminus-2,,Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8@together_ai,89,465,5,6,0,112,1
+TB,terminus-2,,accounts/fireworks/models/glm-4p6@fireworks_ai,89,452,4,6,0,112,0
+TB,terminus-2,,accounts/fireworks/models/minimax-m2@fireworks_ai,89,451,5,6,0,138,9
+TB,terminus-2,,claude-haiku-4-5-20251001@anthropic,89,439,4,5,0,125,2
+TB,terminus-2,,claude-opus-4-1-20250805@anthropic,89,443,4,5,0,169,0
+TB,terminus-2,,claude-opus-4-5-20251101@anthropic,89,445,5,5,1,257,1
+TB,terminus-2,,claude-opus-4-6@anthropic,89,445,5,5,1,280,0
+TB,terminus-2,,claude-sonnet-4-5-20250929@anthropic,89,440,4,5,0,190,1
+TB,terminus-2,,deepseek-v3.2@deepseek,89,445,5,5,1,176,0
+TB,terminus-2,,gemini-2.5-flash@gemini,89,439,3,5,0,75,0
+TB,terminus-2,,gemini-2.5-pro@gemini,89,442,4,5,0,145,1
+TB,terminus-2,,gemini-3-flash-preview@gemini,89,445,5,5,1,230,445
+TB,terminus-2,,gemini-3-pro-preview@gemini,89,445,5,5,1,253,0
+TB,terminus-2,,glm-4.7@z-ai,89,427,3,5,0,147,427
+TB,terminus-2,,glm-5@z-ai,89,442,3,5,0,231,442
+TB,terminus-2,,gpt-5-codex@openai,89,437,4,5,0,193,2
+TB,terminus-2,,gpt-5-mini@openai,89,438,4,5,0,107,1
+TB,terminus-2,,gpt-5-nano@openai,89,436,4,5,0,35,1
+TB,terminus-2,,gpt-5.1-codex@openai,89,445,5,5,1,164,14
+TB,terminus-2,,gpt-5.1@openai,89,445,4,6,0,212,3
+TB,terminus-2,,gpt-5.2@openai,89,444,4,5,0,240,444
+TB,terminus-2,,gpt-5.3-codex@openai,89,445,5,5,1,288,445
+TB,terminus-2,,gpt-5@openai,89,438,4,5,0,156,1
+TB,terminus-2,,grok-4-0709@xai,89,436,4,5,0,103,11
+TB,terminus-2,,grok-code-fast-1@xai,89,445,5,5,1,63,5
+TB,terminus-2,,kimi-k2.5@kimi,89,435,3,5,0,189,435
+TB,terminus-2,,minimax-m2.1@openai,89,438,2,5,0,130,438
+TB,terminus-2,,minimax-m2.5@Minimax,89,445,5,5,1,188,445
+TB,terminus-2,,moonshotai/Kimi-K2-Instruct-0905@together_ai,89,462,5,6,0,129,0
+TB,terminus-2,,moonshotai/Kimi-K2-Thinking@together_ai,89,446,5,6,0,160,1
+TB,terminus-2,,openai/gpt-oss-120b@together_ai,89,463,4,6,0,89,1
+TB,terminus-2,,openai/gpt-oss-20b@together_ai,89,466,5,6,0,14,1
+TB,terminus-3-3,,claude-opus-4-6@anthropic,89,442,2,5,0,331,0
+TB,terminus-3-3,,gemini-3.1-pro-preview@Google,89,445,5,5,1,333,0
+TO,Antigravity CLI,high,Gemini 4 Carbon,30,90,3,3,1,49,90
+TO,Claude Code,max,Claude Haiku 5.5,30,90,3,3,1,4,90
+TO,Claude Code,max,Kimi K3.1 Pro,30,90,3,3,1,3,90
+TO,Claude Code,xhigh,Claude Fable 5.2,30,30,1,1,0,17,30
+TO,Claude Code,xhigh,Claude Opus 5.5,30,90,3,3,1,23,90
+TO,Claude Code,xhigh,Claude Sonnet 5.5,30,90,3,3,1,22,90
+TO,Codex CLI,max,GPT-6 Luna,30,90,3,3,1,4,90
+TO,Codex CLI,xhigh,GPT-6 Astra,30,90,3,3,1,38,90
+TO,Codex CLI,xhigh,GPT-6.1 Sol,30,90,3,3,1,39,90
+TO,Codex CLI,xhigh,GPT-6.2 Astra,30,90,3,3,1,60,90
+TO,Codex CLI,xhigh,GPT-6.2 Sol,30,90,3,3,1,39,90
+TO,Muse Code,xhigh,Muse Wonder,30,89,2,3,0,12,89
+TO,Terminus-2,high,GLM 5.3,30,90,3,3,1,0,90
+TO,Terminus-2,high,Nemotron 3.5 Super VL,30,90,3,3,1,0,90
+TO,Terminus-2,high,Tencent Hy4,30,90,3,3,1,3,90
+TO,Terminus-2,xhigh,DeepSeek V4.1 Flash,30,90,3,3,1,0,90
+TO,Terminus-2,xhigh,Grok 4.7,30,90,3,3,1,1,90
+TO,mini-swe-agent,xhigh,Inkling 2 Small,30,90,3,3,1,2,90
