@@ -42,7 +42,8 @@ def build(dest, origin, portal=False):
     dest.mkdir(parents=True, exist_ok=False)
     (dest / "static").mkdir()
     for name in ("server.py", "agency.py", "control.py", "events.py", "insights.py", "team_guides.py", "collab.py", "dispatcher.py", "fleet.py", "capabilities.py",
-                 "session_hub.py", "usage_limits.py", "mail_progress.py", "mail_launch.py", "static/sessions.js", "static/sessions.css",
+                 "session_hub.py", "usage_limits.py", "mail_progress.py", "mail_launch.py", "attention.py",
+                 "static/attention.js", "static/attention.css", "static/sessions.js", "static/sessions.css",
                  "requirements.txt", "static/mail.js", "static/mail.css", "static/control.js", "static/control.css",
                  "static/insights.js", "static/insights.css", "static/events.js", "static/events.css", "static/mark.svg"):
         shutil.copyfile(ROOT / name, dest / name)

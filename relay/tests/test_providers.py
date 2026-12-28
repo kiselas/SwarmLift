@@ -149,7 +149,7 @@ class ProviderTest(unittest.TestCase):
                 self.assertIn(header,conn.request.call_args.args[3])
 
     def test_cloud_budgets_and_actual_usage(self):
-        for kind in providers.CLOUD:
+        for kind in ("openai","anthropic"):
             cfg = providers.profile(kind,"sample")
             criteria = dict(max_input_tokens=20,max_output_tokens=90,max_cost_microusd=100,
                             input_price=1000000,output_price=2000000)
@@ -178,6 +178,26 @@ class ProviderTest(unittest.TestCase):
                 call.assert_called_once()
             with self.assertRaises(providers.BudgetExceeded):
                 providers.limits_for(dict(limits={"max_cost_microusd":1}),cfg)
+
+    def test_kimi_and_opencode_text_only(self):
+        for kind,key,host,path in (("kimi","MOONSHOT_API_KEY","api.moonshot.ai","/v1/chat/completions"),
+                ("opencode","OPENCODE_API_KEY","opencode.ai","/inference/openai/v1/chat/completions")):
+            cfg=providers.profile(kind,"kimi-k2.5")
+            with patch.dict(os.environ,{key:"local-only"}):
+                self.assertTrue(providers.status(cfg)["ready"])
+                self.assertNotIn(key,providers.environment(True))
+                self.assertEqual(providers.CLOUD[kind][0],host)
+                self.assertFalse(providers.status(cfg)["limits"])
+                with self.assertRaises(providers.BudgetExceeded):
+                    providers.limits_for(dict(limits={"max_input_tokens":1}),cfg)
+                response=dict(choices=[dict(finish_reason="stop",message=dict(content="ok"))],
+                              usage=dict(prompt_tokens=42,completion_tokens=17))
+                usage={}
+                with patch("providers._request",return_value=response) as send:
+                    self.assertEqual(providers.generate(cfg,"hello",providers.limits_for({},cfg),usage,Mock()),"ok")
+                self.assertEqual(send.call_args.args[1],path)
+                self.assertNotIn("tools",send.call_args.args[2])
+                self.assertEqual(usage["input_tokens"],42)
 
     def test_local_models(self):
         for kind in providers.LOCAL:

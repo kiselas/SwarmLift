@@ -1,5 +1,5 @@
 // The server rechecks ownership, policy revision and the pending attempt.
-const ctlModels={'claude-cli':'Claude Code','openai':'OpenAI API','anthropic':'Anthropic API','ollama':'Ollama','llamacpp':'llama.cpp'};
+const ctlModels={'claude-cli':'Claude Code','openai':'OpenAI API','anthropic':'Anthropic API','ollama':'Ollama','llamacpp':'llama.cpp',kimi:'Kimi API',opencode:'OpenCode API'};
 const ctlFields={children:'Подзадач за шаг',depth:'Уровней ниже',calls:'Вызовы',seconds:'Секунды',tokens:'Токены',cost:'Стоимость, $',
  input_cap:'Вход, токены',output_cap:'Выход, токены',input_price:'За 1 млн входных, $',output_price:'За 1 млн выходных, $'};
 const ctlMoney=k=>k.endsWith('cost')||k.endsWith('_price');

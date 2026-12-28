@@ -3,7 +3,7 @@ import json
 import re
 from flask import abort, g
 
-PROVIDERS = ("claude-cli","openai","anthropic","ollama","llamacpp")
+PROVIDERS = ("claude-cli","openai","anthropic","ollama","llamacpp","kimi","opencode")
 MODEL = r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}"
 AUTH = ("api_key","subscription","local","unknown","cloud")
 DEFAULT = dict(accept="auto",inbox="deny",delegate=True,children=4,depth=4,
@@ -39,8 +39,8 @@ def provider(raw):
             or type(raw["ready"]) is not bool or type(raw["limits"]) is not bool):
         abort(400)
     if ((raw["kind"] in ("ollama","llamacpp"))!=(raw["auth"]=="local")
-            or (raw["kind"]=="claude-cli" and raw["limits"])
-            or (raw["ready"] and raw["kind"] in ("openai","anthropic") and raw["auth"]!="api_key")):
+            or (raw["kind"] in ("claude-cli","kimi","opencode") and raw["limits"])
+            or (raw["ready"] and raw["kind"] in ("openai","anthropic","kimi","opencode") and raw["auth"]!="api_key")):
         abort(400)
     return raw
 
@@ -204,7 +204,7 @@ class Control:
             return "unmetered",None
         limits = dict(max_input_tokens=0,max_output_tokens=0,max_seconds=min(1800,remaining["seconds"]),
                       max_cost_microusd=0,input_price=0,output_price=0)
-        if (info["kind"] in ("openai","anthropic") and policy["model"] and len(policy["providers"])==1
+        if (info["kind"] in ("openai","anthropic","kimi","opencode") and policy["model"] and len(policy["providers"])==1
                 and policy["input_price"] and policy["output_price"]):
             limits.update(input_price=policy["input_price"],output_price=policy["output_price"])
         if remaining["cost"] and (not policy["model"] or len(policy["providers"])!=1):

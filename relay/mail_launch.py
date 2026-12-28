@@ -1,4 +1,4 @@
-"""Explicit text-only mail requests. A normal letter never enters this path."""
+"""One text-only answer for an explicit request or an owner-approved intake rule."""
 import secrets
 
 from flask import abort
@@ -30,7 +30,7 @@ def receipt(row):
     return dict(id=row["mid"],job=row["job"],queued=True)
 
 
-def schedule(query, one, enqueue, rows, mid, to, subject, body, data, actor, fingerprint):
+def schedule(query, one, enqueue, rows, mid, to, subject, body, data, actor, fingerprint, *, sender=None):
     target = data["target"]
     device = next((d for d in rows if d["connection"] == target and d["seat"] == to
                    and d["approved"] and d["machine"] == data["machine"]),None)
@@ -65,7 +65,7 @@ def schedule(query, one, enqueue, rows, mid, to, subject, body, data, actor, fin
           fingerprint,collab.encode(collab.packet(spec,0)))
     query(TABLE)
     query("INSERT INTO mail_launches VALUES(?,?,?,?)",mid,job,coordinator,fingerprint)
-    mail_progress.link(query,one,mid,target,job)
+    mail_progress.link(query,one,mid,target,job,sender=sender)
     return device,dict(id=job,kind="collaborate",source=mode)
 
 

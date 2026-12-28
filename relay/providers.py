@@ -8,9 +8,12 @@ import socket
 import threading
 import time
 
-KINDS = ("claude-cli", "openai", "anthropic", "ollama", "llamacpp")
+KINDS = ("claude-cli", "openai", "anthropic", "ollama", "llamacpp", "kimi", "opencode")
+CHAT = {"kimi": "/v1/chat/completions", "opencode": "/inference/openai/v1/chat/completions"}
 LOCAL = {"ollama": 11434, "llamacpp": 8080}
 CLOUD = {"openai": ("api.openai.com", "OPENAI_API_KEY"),
+         "kimi": ("api.moonshot.ai", "MOONSHOT_API_KEY"),
+         "opencode": ("opencode.ai", "OPENCODE_API_KEY"),
          "anthropic": ("api.anthropic.com", "ANTHROPIC_API_KEY")}
 DEFAULT = {"kind": "claude-cli", "model": "default"}
 HARD = ("max_input_tokens", "max_output_tokens", "max_cost_microusd")
@@ -73,7 +76,8 @@ def cli_auth(data):
 
 def environment(for_claude=False):
     """Project builds, git, and npm scripts must not inherit model authentication."""
-    private = ("OPENAI_", "AZURE_OPENAI_", "CODEX_", "OLLAMA_", "LLAMA_", "LLAMACPP_")
+    private = ("OPENAI_", "AZURE_OPENAI_", "CODEX_", "OLLAMA_", "LLAMA_", "LLAMACPP_",
+               "MOONSHOT_", "KIMI_", "OPENCODE_")
     if not for_claude:
         private += ("ANTHROPIC_", "CLAUDE_", "CLAUDECODE")
     return {k:v for k,v in os.environ.items() if not k.upper().startswith(private)}
@@ -90,7 +94,7 @@ def _request(cfg, path, body, timeout, guard=None):
         secret = os.environ.get(var, "").strip()
         if not secret:
             raise ProviderUnavailable()
-        if kind == "openai":
+        if kind != "anthropic":
             headers["Authorization"] = "Bearer " + secret
         else:
             headers.update({"x-api-key": secret, "anthropic-version": "2023-06-01"})
@@ -181,7 +185,8 @@ def status(cfg, cli_ready=False, cli_method="unknown"):
     else:
         ready = bool(os.environ.get(CLOUD[kind][1],"").strip())
         auth = "api_key" if ready else "unknown"
-    return dict(kind=kind, model=cfg["model"], auth=auth, ready=bool(ready), limits=kind!="claude-cli")
+    return dict(kind=kind, model=cfg["model"], auth=auth, ready=bool(ready),
+                limits=kind!="claude-cli" and kind not in CHAT)
 
 
 def limits_for(job, cfg):
@@ -195,6 +200,8 @@ def limits_for(job, cfg):
     if any(type(n) is not int or n < 0 for n in result.values()):
         raise BudgetExceeded()
     if cfg["kind"] == "claude-cli" and any(result[k] for k in HARD):
+        raise BudgetExceeded()
+    if cfg["kind"] in CHAT and (result["max_input_tokens"] or result["max_cost_microusd"]):
         raise BudgetExceeded()
     if (cfg["kind"] in CLOUD and result["max_cost_microusd"]
             and not (result["input_price"] and result["output_price"])):
@@ -242,7 +249,7 @@ def _measure(kind, data, usage, limits):
         pair = (data.get("prompt_eval_count"),data.get("eval_count"))
     else:
         counters = data.get("usage") or {}
-        keys = ("prompt_tokens","completion_tokens") if kind=="llamacpp" else ("input_tokens","output_tokens")
+        keys = ("prompt_tokens","completion_tokens") if kind=="llamacpp" or kind in CHAT else ("input_tokens","output_tokens")
         pair = tuple(counters.get(k) for k in keys)
     for k,n in zip(("input_tokens","output_tokens"),pair):
         if n is not None:
@@ -304,6 +311,9 @@ def generate(cfg, prompt, limits, usage, guard, json_reply=True):
         payload.update(stream=False,options={"num_predict":maximum})
         if json_reply:
             payload["format"]="json"
+    elif kind in CHAT:
+        endpoint = CHAT[kind]
+        payload.update(stream=False,max_tokens=maximum)
     elif kind=="llamacpp":
         endpoint = "/v1/chat/completions"
         payload.update(stream=False,max_tokens=maximum)

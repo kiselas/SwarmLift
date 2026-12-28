@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 const root = $('#root'), modal = $('#modal');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths = {
+ attention:'M12 3 2 20h20L12 3z M12 9v5m0 2v1',
  sessions:'M3 4h18v16H3z M7 9l3 3-3 3 M13 15h4',
  guide:'M5 3h14v18H5z M8 8h8M8 12h8M8 16h5',
  devices:'M2 4h20v13H2z M8 21h8M12 17v4M5 13h3l2-5 3 6 2-4 2 3h2',
@@ -21,7 +22,7 @@ const when = t => t ? new Date(t*1000).toLocaleString('ru-RU',{day:'numeric',mon
 const hosted = document.documentElement.dataset.portal==='kisel';
 const product = hosted?'Kisel IT':'SwarmLift';
 const brand = '<a class="brand" href="'+(hosted?'/tools/agent-mail':'./')+'"><img src="mark.svg" alt="">'+product+'</a>';
-const title = {inbox:'Входящие',sent:'Отправленные',team:'Команда',sessions:'Сессии',devices:'Устройства',guide:'Регламент',access:'Доступ'};
+const title = {inbox:'Входящие',sent:'Отправленные',attention:'Требуют внимания',team:'Команда',sessions:'Сессии',devices:'Устройства',guide:'Регламент',access:'Доступ'};
 let scope='', auth='', state, page='inbox', selected, letters=[], items=[], more=false, older=false, view=0, toastTimer;
 const who = id => state.seats.find(x=>x.id===id);
 const avatar = id => '<span class="avatar v'+id%4+'">'+esc(who(id).name.slice(0,2).toUpperCase())+'</span>';
@@ -42,6 +43,7 @@ async function api(path, data, secret=auth){
    if(path.startsWith('sessions')&&res.status===409)throw Error('Сессия или доступность устройства изменились. Обновите список и выберите диалоги заново.');
    if(path.startsWith('sessions')&&res.status===404)throw Error('Срок запроса истёк или доступ отозван. Запросите историю снова.');
    if(path==='messages/run'&&res.status===409)throw Error('Исполнитель недоступен или запрос изменился. Проверьте отправленные письма и обновите список устройств.');
+   if((path.startsWith('attention')||path.endsWith('/run'))&&res.status===409)throw Error('Письмо, правила или доступность изменились. Обновите список. Повторный запуск не выполнен.');
    if(path==='messages/run'&&res.status===400)throw Error('Проверьте размер запроса, роль и отсутствие ключей в письме.');
    if(res.status===401 && portal){
      if(auth===secret)logout();
@@ -84,6 +86,7 @@ function login(){
  '<form class="stack" id="login"><label>Ключ доступа<input type="password" name="token" autocomplete="off" placeholder="sl_…" required maxlength="80"></label>'+submit('Войти по ключу')+'</form><small>Ключ остаётся в памяти вкладки до выхода или обновления страницы.</small>');
 }
 function logout(){
+ attentionPanel.reset();
  sessionPanel.reset();
  view++; scope=''; auth=''; state=null; org=null; traceSnapshot=null; guideData=null; items=[]; selected=null; letters=[]; modal.close(); modal.innerHTML=''; login();
 }
@@ -123,7 +126,7 @@ function keys(list){
 function nav(){
  const pending=state.applications?.filter(r=>r.status==='pending').length;
  return Object.entries(title).filter(([k])=>!['access','sessions'].includes(k)||state.owner).map(([k,label])=>{
-  const count=k==='access'?pending:k==='inbox'?state.unread:0;
+  const count=k==='access'?pending:k==='inbox'?state.unread:k==='attention'?attentionPanel.count():0;
   return '<button class="nav '+(page===k?'active':'')+'" data-act="page:'+k+'">'+icon(k)+label+(count?'<b>'+count+'</b>':'')+'</button>';
  }).join('');
 }
@@ -143,15 +146,19 @@ function empty(k,h,p,act=''){
 function progress(m,full=false,log=false){
  const w=m.work||{},mine=m.sender===state.me;
  const labels={running:'В работе',queued:'В очереди',done:'Выполнено',failed:'Ошибка',cancelled:'Отменено',interrupted:'Прервано'};
- const brief=labels[w.status]||(w.answered?'Есть ответ':m.read?'Прочитано':'В ящике');
+ const pending=m.intake==='waiting'&&!w.status&&!w.answered;
+ const brief=labels[w.status]||(pending?'Ждёт автоприёма':w.answered?'Есть ответ':m.read?'Прочитано':'В ящике');
  if(!full)return '<small class="mailStatus">'+brief+'</small>';
  const line=['Отправлено '+when(m.sent),m.read?'Прочитано '+when(m.read):'Чтение не подтверждено'];
  if(w.started)line.push('Начало работы '+when(w.started));
  if(w.status)line.push((labels[w.status]||'Статус неизвестен')+(w.finished?' '+when(w.finished):''));
  if(w.answered)line.push('Ответ отправлен '+when(w.answered));
- if(!w.status&&!w.answered&&(mine||log)&&!who(m.recipient)?.managed)line.push('Письмо · задание не привязано');
+ if(pending)line.push('Ждёт автоприёма');
+ else if(!w.status&&!w.answered&&(mine||log)&&!who(m.recipient)?.managed)line.push('Письмо · задание не привязано');
  const controls=!log&&!mine&&(!w.source||w.source==='recipient')&&!w.finished&&(!w.answered||w.started);
+ const launch=mine&&!log&&!w.status&&!w.answered&&letters.at(-1)?.id===m.id&&(state.owner||state.fleet?.can_submit);
  return '<div class="mailProgress"><small>'+line.join(' · ')+'</small>'+
+  (launch?btn('Запустить по письму','attRun:'+m.id,'primary'):'')+
   (controls?btn(w.started?'Завершить':'Взять в работу',(w.started?'workDone:':'workStart:')+m.id,'plain'):'')+'</div>';
 }
 function showList(){
@@ -610,6 +617,7 @@ async function showTrace(id,refreshing=false){
  else popup('Трасса №'+id,'<div class="stack" id="traceView" data-id="'+id+'">'+content+'</div>');
 }
 function showPage(){
+ if(page==='attention')return attentionPanel.open();
  if(page==='sessions')return sessionPanel.open();
  if(page==='guide')return showGuides();
  const box=$('#body');
@@ -665,9 +673,13 @@ document.addEventListener('change',e=>{
  el.querySelector('.note').hidden=!exists;
  el.querySelectorAll('.fields input').forEach(x=>x.disabled=exists);
 });
-function launchOptions(f,devices,fleet){
+function launchOptions(f,devices,fleet,auto){
  const to=Number(f.elements.to.value), panel=$('#mailLaunch');
  panel.hidden=true;
+ const automatic=!f.dataset.reply&&auto.includes(to);
+ $('#manualOnly').checked=false;
+ $('#manualOption').hidden=!automatic;
+ $('#letterHint').textContent=automatic?'Включён автоприём. Новое письмо может запустить модель и израсходовать квоту.':'Письмо попадёт в ящик.';
  if(!to||who(to)?.managed||!fleet?.can_submit)return;
  const options=[], holds=[];
  for(const d of devices.filter(d=>d.seat===to&&d.approved)){
@@ -684,7 +696,7 @@ function launchOptions(f,devices,fleet){
    options.push('<option value="'+d.connection+':'+d.machine+':'+mode+'">'+esc(d.device+' №'+d.connection+' · '+expert.title+model)+'</option>');
   }
  }
- $('#letterHint').textContent=options.length?'Кнопка «Отправить» только доставит письмо в ящик.':
+ if(!automatic)$('#letterHint').textContent=options.length?'Кнопка «Отправить» только доставит письмо в ящик.':
   'Письмо попадёт в ящик без запуска. '+(holds.length?'Сейчас '+holds.join(', ')+'.':'Нет доступной пары для запуска.');
  if(!options.length)return;
  $('#mailRunner').innerHTML=options.join('');
@@ -696,13 +708,13 @@ function compose(id,reply,assignment=false,previous=null){
  popup(assignment?'Поручение':reply?'Ответить':'Новое письмо','<form class="stack" id="compose" data-nonce="'+crypto.randomUUID()+'" data-reply="'+(msg?.id||'')+'"><label>Кому<select name="to" '+(reply||assignment?'disabled':'')+' required><option value="">Выберите получателя</option>'+options(id,state.me)+'</select></label>'+
  (msg?'<strong>'+esc(msg.subject)+'</strong>':input('Тема','subject','',140))+
  '<label>Письмо<textarea name="body" required maxlength="12000" rows="7"></textarea></label>'+
- '<small id="letterHint">Обычное письмо попадёт в ящик. Для запуска исполнителя на устройстве нужно отдельное делегирование.</small><div id="taskOption" hidden>'+choice('Поставить задачу','assignment',assignment)+
+ '<small id="letterHint">Проверяем правила адресата…</small><div id="manualOption" hidden><label><input type="checkbox" id="manualOnly"> Только письмо, без автоприёма</label></div><div id="taskOption" hidden>'+choice('Поставить задачу','assignment',assignment)+
  '<small>Запускает агента и выбранных им подчинённых. Задача и ответы передаются исполнителям и Claude, расходуется квота. До 4 000 байт. Не включайте секреты.</small><small id="taskSize"></small></div>'+
  submit('Отправить')+'<div id="mailLaunch" hidden><label>Исполнитель и роль<select id="mailRunner"></select></label>'+
  '<small>Передаются только тема и этот текст. Один ответ без инструментов придёт в эту ветку. Расходуется квота исполнителя.</small>'+
  '<button type="submit" class="btn primary" id="sendRun">Отправить и запустить</button></div></form>');
  const f=$('#compose');
- let devices=[],fleet=null;
+ let devices=[],fleet=null,auto=[];
  const update=()=>{
   const enabled=state.owner&&who(Number(f.elements.to.value))?.managed;
   $('#taskOption').hidden=!enabled;
@@ -716,11 +728,11 @@ function compose(id,reply,assignment=false,previous=null){
   send.textContent=task?'Поставить задачу':'Отправить';
  };
  f.oninput=update;update();
- f.elements.to.onchange=()=>launchOptions(f,devices,fleet);
- if(!assignment&&state.fleet?.can_submit)api('state').then(data=>{
+ f.elements.to.onchange=()=>launchOptions(f,devices,fleet,auto);
+ if(!assignment)api('state').then(data=>{
   if(!f.isConnected)return;
-  devices=data.devices;fleet=data.fleet;
-  launchOptions(f,devices,fleet);
+  devices=data.devices;fleet=data.fleet;auto=data.auto_intake||[];
+  launchOptions(f,devices,fleet,auto);
  }).catch(()=>{if(f.isConnected)$('#letterHint').textContent='Не удалось проверить доступность исполнителей. Можно отправить обычное письмо.'});
 }
 let refreshing=false;
@@ -729,6 +741,8 @@ async function refresh(force=false){
  const v=view;
  refreshing=true;
  try{
+  if(page==='attention')return await attentionPanel.refresh();
+  attentionPanel.remind();
   if(page==='sessions')return await sessionPanel.refresh();
   if(page==='guide'){
    const data=await api('team-rules');
@@ -778,10 +792,12 @@ async function refresh(force=false){
 function switchPage(p){
  if(p==='sessions'&&!state.owner)return;
  sessionPanel.reset();
+ attentionPanel.leave();
  view++;org=null;traceSnapshot=null;guideData=null;page=p;items=[];more=false;selected=null;letters=[];layout();return refresh(true);
 }
 async function actions(action){
  const [op,arg]=action.split(':'),id=Number(arg),v=view;
+ if(op.startsWith('att'))return attentionPanel.action(op,id);
  if(op.startsWith('session'))return sessionPanel.action(op,arg);
  if(op==='events')return openEvents();
  if(op.startsWith('event'))return eventsAction(op,arg);
@@ -929,6 +945,7 @@ document.addEventListener('submit',async e=>{
  b.disabled=true;
  try{
   if(f.id==='controlForm')return await saveControl(f);
+  if(f.id==='attForm')return await attentionPanel.send(f);
   if(f.id==='sessionForm')return await sessionPanel.submit(f);
   if(f.id==='guideForm')return await publishGuide(f);
   if(f.id==='login'){
@@ -958,12 +975,13 @@ document.addEventListener('submit',async e=>{
     }finally{delete f.dataset.sending;send.disabled=false}
    }
    const assignment=!!data.assignment;
+   if(!assignment&&!f.dataset.reply&&($('#manualOption').hidden||$('#manualOnly').checked))data.skip_intake=true;
    const result=await api('messages',{...data,assignment,to:Number(f.elements.to.value),reply:Number(f.dataset.reply)||null,nonce:f.dataset.nonce});
    if(assignment){
     modal.close();tell('Поручение №'+result.id+' принято');
     return await switchPage('team');
    }
-   modal.close();tell('Письмо доставлено в ящик');
+   modal.close();tell(result.intake==='waiting'?'Письмо доставлено · ожидает автоматического приёма':'Письмо доставлено в ящик');
    return await switchPage('sent');
   }
   if(f.id==='agentForm'){

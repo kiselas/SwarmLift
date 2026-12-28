@@ -4,7 +4,7 @@ const swarmInsights=(()=>{
  const verdicts={accepted:'Принято',rework:'Доработать',rejected:'Отклонено'};
  const tabs={reviews:'Оценки',team:'Составы',providers:'Модели',stages:'Этапы'};
  const stages={plan:'План',work:'Исполнение',merge:'Сборка ответа'};
- const vendors={'claude-cli':'Claude Code',openai:'OpenAI',anthropic:'Anthropic',ollama:'Ollama',llamacpp:'llama.cpp',unknown:'Не определён'};
+ const vendors={'claude-cli':'Claude Code',openai:'OpenAI',anthropic:'Anthropic',ollama:'Ollama',llamacpp:'llama.cpp',kimi:'Kimi',opencode:'OpenCode',unknown:'Не определён'};
  const name=id=>who(id)?.name||'№'+id;
  const duration=value=>{
   if(value==null)return '—';

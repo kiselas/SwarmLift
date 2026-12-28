@@ -120,6 +120,26 @@ python usage_limits.py -p claude --update-client --enable claude codex copilot g
 Для отключения выполните `python usage_limits.py -p claude --disable`, затем
 удалите добавленный вами вызов из statusLine. Настройки входа остаются локальными.
 
+## Текстовые исполнители Kimi и OpenCode
+
+На настроенном парном исполнителе выберите провайдера для его профиля.
+В примерах профили называются `kimi` и `opencode`.
+
+```powershell
+python worker.py -p kimi provider --kind kimi --model kimi-k2.5
+python worker.py -p opencode provider --kind opencode --model kimi-k2.5
+```
+
+Для [Kimi](https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart)
+нужна переменная окружения исполнителя `MOONSHOT_API_KEY`, для
+[OpenCode Console](https://opencode.ai/docs/console/models/) нужна
+`OPENCODE_API_KEY` и модель с поддержкой Chat Completions. Вызовы могут
+оплачиваться отдельно. Ключи остаются на устройстве. Эти подключения
+работают через API без доступа к истории и подпискам локальных CLI.
+Задания с жёстким бюджетом входных токенов или стоимости не поддерживаются.
+После свежего отчёта проверьте модель в
+[настройках автоприёма](TEAMWORK.md#автоприём-от-руководителя).
+
 ## Переименовать устройство или уточнить характеристики
 
 В почте откройте «Устройства» → «Изменить». Владелец видит все подключения,

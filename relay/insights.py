@@ -9,7 +9,7 @@ from flask import abort, g, request
 RATINGS = ("accepted", "rework", "rejected")
 LIMIT = 200
 DAYS = (7, 30, 90)
-PROVIDERS = {"claude-cli", "openai", "anthropic", "ollama", "llamacpp"}
+PROVIDERS = {"claude-cli", "openai", "anthropic", "ollama", "llamacpp", "kimi", "opencode"}
 SCHEMA = """CREATE TABLE IF NOT EXISTS mission_ratings(
     run INTEGER PRIMARY KEY REFERENCES missions(id) ON DELETE CASCADE,
     rating TEXT, revision INTEGER NOT NULL, updated INTEGER NOT NULL)"""

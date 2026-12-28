@@ -32,10 +32,11 @@ def reply(query, mid, now):
           SET answered=COALESCE(answered,excluded.answered)""",mid,now)
 
 
-def link(query, one, mid, target, batch):
+def link(query, one, mid, target, batch, *, sender=None):
     ensure(query)
     if not one("""SELECT 1 FROM messages m JOIN access a ON a.seat=m.recipient
-               WHERE m.id=? AND m.sender=? AND a.id=? AND a.revoked IS NULL""",mid,g.me,target):
+               WHERE m.id=? AND m.sender=? AND a.id=? AND a.revoked IS NULL""",
+               mid,g.me if sender is None else sender,target):
         abort(403)
     if one("SELECT 1 FROM message_work WHERE mid=?",mid):
         abort(409)
@@ -69,6 +70,9 @@ def annotate(rows, agency, now):
     items = {m["id"]:m for m in rows}
     keys = list(items)
     marks = ",".join("?" for _ in keys)
+    if agency.exists("intake"):
+        for row in agency.many(f"SELECT mid,status FROM intake WHERE mid IN ({marks})",*keys):
+            items[row["mid"]]["intake"] = row["status"]
     if agency.exists("message_work"):
         for event in agency.many(f"SELECT * FROM message_work WHERE mid IN ({marks})",*keys):
             status = event["outcome"]

@@ -1,6 +1,6 @@
 """Shared environment checks for the chat bundle and the mail service."""
 
-AGENTS = ("codex", "claude", "gemini", "opencode", "aider", "copilot", "ollama")
+AGENTS = ("codex", "claude", "gemini", "opencode", "aider", "copilot", "ollama", "kimi")
 TOOLS = ("git", "gh", "python", "python313", "uv", "node", "npm", "docker", "ffmpeg")
 # Names and numeric version constraints only. Nothing here is a remote command.
 PROFILES = {

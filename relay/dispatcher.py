@@ -8,6 +8,7 @@ from flask import abort, g
 import collab
 import mail_progress
 import mail_launch
+from attention import Attention
 from agency import Agency
 from fleet import PRESETS, DEFAULT, KINDS, CODE, block, score
 from session_hub import SessionHub
@@ -243,6 +244,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides, field
                 return "partner"
             if not roster(d)[1][job["source"]]["enabled"]:
                 return "expert"
+            if not step and attention.blocked(job["id"],t):
+                return "denied"
             if step:
                 why = agency.control.reason(step,t)
                 if why:
@@ -586,6 +589,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides, field
                 launch = mail_launch.find(one,exists,job["id"])
                 if launch:
                     payload["sender"] = launch["coordinator"]
+                    attention.pin(payload)
                     query("UPDATE messages SET read=COALESCE(read,?) WHERE id=?",now(),launch["mid"])
                 role = roster(d)[1][job["source"]]
                 query("UPDATE job_routes SET expert=? WHERE job=?", role["title"], job["id"])
@@ -614,6 +618,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides, field
                    policy, d["specs"].get("telemetry"), job["kind"], running=True))
         step = agency.step(job["id"])
         if step and agency.control.revoked(step):
+            why = "denied"
+        if not why and job["kind"]=="collaborate" and not step and attention.blocked(job["id"],d["specs"]["telemetry"]):
             why = "denied"
         if why:
             interrupt(job, why)
@@ -675,4 +681,6 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides, field
     agency = Agency(app, api, query, one, many, exists, now, admin, number, ensure,
                     lambda: decorate(devices()), enqueue)
     sessions.mount(app, api, lambda: decorate(devices()), credential, admin, paused, occupied, field)
+    attention = Attention(app,api,agency,credential,roster,occupied,paused,ready,reason)
+    agency.attention = attention
     return overview, queue_hint, agency, launch_letter

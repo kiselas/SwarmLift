@@ -276,6 +276,7 @@ def authenticate():
     if not path.is_file():
         denied()
     if request.method == "POST" and request.endpoint in ("hardware", "send", "invite", "attach", "apply", "claim", "ticket",
+                                                         "run_existing", "intake_rule", "attention_decision", "reroute",
                                                          "device_policy", "job_create", "job_pull", "delegate", "publish_guide", "edit_device", "experts", "save_agent", "event_rule", "event_decision", "rate_mission", "set_policy", "approve", "job_update"):
         check_space()
     g.db = connect(path)
@@ -360,7 +361,8 @@ def asset(name):
     if name in ("agent.py", "chat.zip"):
         return send_from_directory(ROOT, name, mimetype="application/octet-stream", as_attachment=True)
     if name not in ("mail.js", "mail.css", "mark.svg", "control.js", "control.css",
-                    "events.js", "events.css", "insights.js", "insights.css", "sessions.js", "sessions.css"):
+                    "events.js", "events.css", "insights.js", "insights.css", "sessions.js", "sessions.css",
+                    "attention.js", "attention.css"):
         abort(404)
     return send_from_directory(ROOT / "static", name)
 
@@ -566,6 +568,8 @@ def hardware():
     if guide:
         updates["team_rules"] = guide
     mail_events.tick()
+    if report and "collaborate" in report["offers"]:
+        agency.attention.tick(machine,report)
     if report and report["offers"]:
         # This is only a hint. /job-pull still checks permissions and reserves atomically.
         return dict(ok=True, pull=queue_hint(machine, report), **updates)
@@ -636,6 +640,7 @@ def state():
     if request.args.get("view") != "mail":
         result["devices"] = devices()
         result["fleet"] = fleet_overview(result["devices"])
+        result["auto_intake"] = agency.attention.automatic_targets()
     managed = agency.ids()
     for person in result["seats"]:
         if person["id"] in managed:
@@ -824,6 +829,7 @@ def edit_seat():
         abort(409)
     query("UPDATE seats SET name=?,slug=?,title=?,parent=? WHERE id=?",
           name, name.casefold(), field(g.data.get("title")), parent, sid)
+    agency.attention.hierarchy_changed(sid)
     return dict(ok=True)
 
 
@@ -904,7 +910,8 @@ def send():
     actor = 0 if g.user["owner"] else g.user["id"]
     fingerprint = mail_launch.signature(g.data,actor) if launch else None
     assignment = g.data.get("assignment",False)
-    if type(assignment) is not bool:
+    skip = g.data.get("skip_intake",False)
+    if type(assignment) is not bool or type(skip) is not bool:
         abort(400)
     if assignment and (not g.user["owner"] or not agency.managed(to)):
         abort(403)
@@ -927,10 +934,10 @@ def send():
                 to, subject, body, root or saved["id"]):
             abort(409)
         previous = bool(agency.exists("missions") and one("SELECT 1 FROM missions WHERE id=?",saved["id"]))
-        if (previous and not agency.control.inbound(saved["id"])) != assignment:
+        if (previous and not agency.control.inbound(saved["id"]) and not agency.attention.promoted_mission(saved["id"])) != assignment:
             abort(409)
         earlier = agency.exists("mail_launches") and one("SELECT * FROM mail_launches WHERE mid=?", saved["id"])
-        if earlier:
+        if earlier and not agency.attention.promoted(saved["id"]):
             if earlier["fingerprint"] != fingerprint:
                 abort(409)
             return mail_launch.receipt(earlier)
@@ -943,12 +950,15 @@ def send():
         query("UPDATE messages SET thread=? WHERE id=?", mid, mid)
     elif prev["recipient"] == g.me:
         mail_progress.reply(query, prev["id"], now())
+        agency.attention.replied(root)
     if launch:
         return launch_letter(mid,to,subject,body,actor,fingerprint),201
     if assignment:
         agency.start(mid,to,root or mid,subject,body)
     elif not root:
         mail_events.incoming(mid,g.me,to)
+        if not skip and agency.attention.incoming(mid,g.me,to,subject,body):
+            return dict(id=mid,intake="waiting"),201
     return dict(id=mid), 201
 
 

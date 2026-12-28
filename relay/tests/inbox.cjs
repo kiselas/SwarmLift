@@ -36,6 +36,7 @@ const path=require('node:path');
       return r.fulfill({json:{policy,revision:0,spent:{cost:0,calls:0,seconds:0,tokens:0,open:0}}});
     }
     if(name==='approvals')return r.fulfill({json:{items:[]}});
+    if(name==='attention')return r.fulfill({json:{items:[],owner:true,options:[],rules:[]}});
     if(name==='events')return r.fulfill({json:{agents:[{id:4,name:'Мария',inbox:'deny'}],senders:[{id:3,name:'Claude'}],pending:0,events:[],rules:[]}});
     if(name==='insights')return r.fulfill({json:{overall:{runs:0},days:30}});
     if(name==='agency'){

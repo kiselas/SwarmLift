@@ -27,6 +27,8 @@ class ReleaseTest(unittest.TestCase):
                 client = runpy.run_path(str(dest / "agent.py"))
                 self.assertEqual(client["BASE"], origin + "/agents/")
                 self.assertEqual(client["HOSTED"], hosted)
+                for file in ("attention.py","static/attention.js","static/attention.css"):
+                    self.assertTrue((dest / file).is_file())
                 stores.add(client["STORE"])
                 with ZipFile(dest / "chat.zip") as z:
                     self.assertEqual(z.read("agent.py"), (dest / "agent.py").read_bytes())
