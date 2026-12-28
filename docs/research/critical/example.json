@@ -1,0 +1,13 @@
+{
+  "tasks": [
+    {"id":"implementation","owner":"A","remaining_s":[180,180,180]},
+    {"id":"fixture","owner":"B","remaining_s":[80,90,100]},
+    {"id":"tests","owner":"B","remaining_s":[40,50,60]},
+    {"id":"check","owner":"CI","after":["tests"],"remaining_s":[90,110,130]},
+    {"id":"merge","owner":"lead","after":["implementation","check"],"remaining_s":[20,20,20]}
+  ],
+  "interventions": {
+    "A":{"speedup":2,"overhead_s":10},
+    "B":{"speedup":2,"overhead_s":10}
+  }
+}
