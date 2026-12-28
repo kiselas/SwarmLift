@@ -1,0 +1,7 @@
+cache_file,sha256,url
+swe-bench-gold-coupling/data/labels/entries.csv,bcdd1e2f33e41859456006d89fd5ef19a117eb6ffb6c8ebc2e07c531f63f2910,https://raw.githubusercontent.com/ph-phuc/swe-bench-gold-coupling/10869825a6b47e70785483083e2828a8ec683155/data/labels/entries.csv
+swe-bench-gold-coupling/data/task_verdicts.csv,16a7ce08542c2eb90312e199b9a5cf37de697e9a73654bee5fe392a0aba700ea,https://raw.githubusercontent.com/ph-phuc/swe-bench-gold-coupling/10869825a6b47e70785483083e2828a8ec683155/data/task_verdicts.csv
+swe-bench-gold-coupling/data/spotcheck/spotcheck_letters.json,130202e528b2ebbd54bf310cf3609dd93f8c01b0603bd10a733777e8673596e5,https://raw.githubusercontent.com/ph-phuc/swe-bench-gold-coupling/10869825a6b47e70785483083e2828a8ec683155/data/spotcheck/spotcheck_letters.json
+op.zip,b9297c31f6c2ef712218b5bb2830bd47a7f600dedf6b927191d0170177266ab9,https://cdn.openai.com/introducing-swe-bench-verified/swe-bench-annotation-results.zip
+66.csv,9d762b35b849d1c95da28c269de076c9cfc8f55e4d5c0ab775ea92618784d588,https://huggingface.co/datasets/FWeindel/task-defect-ground-truth/resolve/ed763475bb9cd6c745918ca0010d252f69670cbb/curated/2026-11-06-swe66-review/original-66-tasks.csv
+abs.parquet,12df02a43cb624a88bbfadf25493f18b7daf551a5d6061d47109cd5b88bc6f97,https://huggingface.co/datasets/OpenAgentLab/SWE-Bench_Verified_ABS/resolve/79fc07a8f4ce5e3720e069948073f5f910b7577b/data/test-00000-of-00001.parquet
