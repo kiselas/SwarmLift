@@ -19,13 +19,17 @@ def run(*args, **kwargs):
     return subprocess.run([str(x) for x in args], check=True, **kwargs)
 
 
-def install_runtime(monitor=False):
+def copy_client():
     CLIENT.mkdir(parents=True, mode=0o700, exist_ok=True)
-    for name in ("agent.py", "collab.py", "teamwork.py","mail_mcp.py", "fleet.py", "providers.py", "worker.py", "monitor.py", "capabilities.py", "watch.py", "install-watch.ps1"):
+    for name in ("agent.py", "collab.py", "teamwork.py","mail_mcp.py", "fleet.py", "providers.py", "worker.py", "monitor.py", "harnesses.py", "claude_sessions.py", "usage_limits.py", "capabilities.py", "watch.py", "install-watch.ps1"):
         if (ROOT / name).resolve() != (CLIENT / name).resolve():
             temp = CLIENT / (name + ".new")
             shutil.copyfile(ROOT / name, temp)
             temp.replace(CLIENT / name)
+
+
+def install_runtime(monitor=False):
+    copy_client()
     env = CLIENT / ".venv"
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     uv = shutil.which("uv")

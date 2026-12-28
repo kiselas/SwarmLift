@@ -1,0 +1,54 @@
+.sessionBoard{max-width:1080px;margin:auto;display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.sessionFilters,.sessionBar,#sessionBatch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sessionFilters button{padding:9px 14px;border:1px solid var(--line);border-radius:24px;color:var(--muted);background:white;font-weight:600}
+.sessionFilters button[aria-pressed=true]{color:white;background:#123a3c;border-color:#123a3c}
+.sessionFilters b{margin-left:5px;font-variant-numeric:tabular-nums;opacity:.8}
+.sessionBar{justify-content:space-between;margin-top:14px}
+#sessionSearch{max-width:390px;min-width:180px;flex:1}
+#sessionList{display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.sessionDevice{padding:18px 22px 0;border-radius:16px;border:1px solid var(--line);background:#fff;min-width:0}
+.sessionDevice>.row{margin-bottom:13px}
+.sessionDevice>p,.sessionDevice>small{display:block;padding-bottom:15px}
+.sessionRow{display:grid;align-items:center;grid-template-columns:20px minmax(0,1fr) auto minmax(182px,auto);gap:14px;border-top:1px solid var(--line);padding:16px 0}
+.sessionRow h3{margin:3px 0;overflow-wrap:anywhere}
+.sessionRow small,.sessionCode{overflow-wrap:anywhere}
+.sessionRow .row{justify-content:flex-end;gap:6px}
+.sessionRow input[type=checkbox]{width:18px;height:18px;cursor:pointer;accent-color:var(--sea);margin:0}
+.sessionHint{color:var(--rust)}
+#quotaPanel:empty{display:none}
+#quotaPanel summary,#sessionMail summary{font-weight:600;cursor:pointer}
+#receiptList{max-height:42dvh;overflow:auto;padding-right:6px}
+.sessionReceipt{border-top:1px solid var(--line);padding:10px 0}
+.sessionReceipt:first-child{margin-top:10px}
+.quotaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,188px),1fr));gap:10px;margin:12px 0}
+.quotaCard{display:flex;flex-direction:column;gap:4px;padding:13px;border:1px solid var(--line);border-radius:14px;background:white;min-width:0;overflow-wrap:anywhere}
+.quotaCard p{padding:10px 0}
+.quotaWindow{margin:6px 0}
+.quotaWindow meter{display:block;width:100%;height:13px}
+.quotaWindow b{font-variant-numeric:tabular-nums}
+.sessionState{background:#f9eddf;color:#8a501b;border-radius:20px;font-size:13px;padding:4px 10px;justify-self:start}
+.sessionState.isLive{background:#dbf3e7;color:#12654c}
+.sessionState.isSleeping{background:#edf1fa;color:#38598a}
+.sessionLog{display:grid;gap:16px;overflow:auto;max-height:58dvh;min-width:0;overflow-anchor:none}
+.sessionLog article{border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.sessionLog p{white-space:pre-wrap;overflow-wrap:anywhere}
+.sessionLog small{font-weight:600;color:var(--sea)}
+.sessionCode{padding:12px;border-radius:9px;background:var(--paper)}
+#sessionForm textarea{min-height:84px}
+@media(max-width:1030px){
+ .sessionRow{grid-template-columns:20px minmax(0,1fr) auto;gap:8px}
+ .sessionRow .row{grid-column:2/-1;justify-content:flex-start}
+}
+@media(max-width:580px){
+ .sessionFilters{gap:4px}
+ .sessionFilters button{font-size:12px;padding:7px}
+ .sessionFilters b{margin-left:0}
+ .sessionDevice{padding:14px 12px 0}
+ .sessionRow{grid-template-columns:18px minmax(0,1fr)}
+ .sessionState{grid-column:2}
+ #sessionSearch{max-width:none;flex-basis:100%}
+}
+@media(max-width:740px){
+ nav:has([data-act="page:sessions"]){display:flex;flex-wrap:wrap;justify-content:center}
+ nav:has([data-act="page:sessions"]) .nav{width:auto;flex:1 0 23%;white-space:nowrap;flex-direction:column;padding:5px 2px}
+}

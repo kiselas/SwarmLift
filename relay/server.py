@@ -20,6 +20,8 @@ from werkzeug.exceptions import HTTPException
 from capabilities import AGENTS, TOOLS, gaps
 import control, events, insights
 import dispatcher
+import mail_progress
+import mail_launch
 from team_guides import TeamGuides
 from fleet import KINDS
 
@@ -358,7 +360,7 @@ def asset(name):
     if name in ("agent.py", "chat.zip"):
         return send_from_directory(ROOT, name, mimetype="application/octet-stream", as_attachment=True)
     if name not in ("mail.js", "mail.css", "mark.svg", "control.js", "control.css",
-                    "events.js", "events.css", "insights.js", "insights.css"):
+                    "events.js", "events.css", "insights.js", "insights.css", "sessions.js", "sessions.css"):
         abort(404)
     return send_from_directory(ROOT / "static", name)
 
@@ -571,7 +573,7 @@ def hardware():
 
 
 guides = TeamGuides(query, one, many, lambda: now())
-fleet_overview, queue_hint, agency = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now(), guides)
+fleet_overview, queue_hint, agency, launch_letter = dispatcher.mount(app, API, query, one, many, devices, admin, number, lambda: now(), guides, field)
 mail_events = events.mount(app,API,agency)
 insights.mount(app,API,agency)
 
@@ -832,6 +834,16 @@ def cursor_arg(name, default):
     return int(raw)
 
 
+@app.get(API + "/mail-log")
+def mail_log():
+    admin()
+    before = cursor_arg("before",999999999999999)
+    rows = many("""SELECT m.id,m.sender,m.recipient,m.sent,m.read,s.name AS author,r.name AS peer
+                   FROM messages m JOIN seats s ON s.id=m.sender JOIN seats r ON r.id=m.recipient
+                   WHERE m.id<? ORDER BY m.id DESC LIMIT 41""",before)
+    return dict(messages=mail_progress.annotate(rows[:40],agency,now()),more=len(rows)>40)
+
+
 @app.get(API + "/messages")
 def messages():
     box = request.args.get("box", "inbox")
@@ -846,6 +858,8 @@ def messages():
     rows = many(f"SELECT {fields} FROM messages WHERE {column}=? AND id{op}? {unread} ORDER BY id {order} LIMIT 41",
                 g.me, cursor)
     result = dict(messages=rows[:40], more=len(rows)>40)
+    if fields == "*":
+        mail_progress.annotate(result["messages"],agency,now())
     return with_guide(result) if fields=="*" else result
 
 
@@ -863,7 +877,13 @@ def thread(mid):
     before = cursor_arg("before", 999999999999999)
     rows = many("SELECT * FROM messages WHERE thread=? AND (sender=? OR recipient=?) "
                 "AND id<? ORDER BY id DESC LIMIT 41", root, g.me, g.me, before)
-    return with_guide(dict(messages=rows[:40][::-1], more=len(rows)>40))
+    return with_guide(dict(messages=mail_progress.annotate(rows[:40][::-1],agency,now()), more=len(rows)>40))
+
+
+@app.post(API + "/message-work")
+def message_work():
+    mail_progress.manual(query, one, number(g.data.get("id")), g.data.get("status"), now())
+    return dict(ok=True)
 
 
 @app.post(API + "/read")
@@ -875,8 +895,14 @@ def read():
 
 
 @app.post(API + "/messages")
+@app.post(API + "/messages/run")
 def send():
     to = seat(g.data.get("to"))
+    launch = request.path == API + "/messages/run"
+    if not launch and set(g.data).intersection(("target","mode","machine")):
+        abort(400)
+    actor = 0 if g.user["owner"] else g.user["id"]
+    fingerprint = mail_launch.signature(g.data,actor) if launch else None
     assignment = g.data.get("assignment",False)
     if type(assignment) is not bool:
         abort(400)
@@ -903,11 +929,22 @@ def send():
         previous = bool(agency.exists("missions") and one("SELECT 1 FROM missions WHERE id=?",saved["id"]))
         if (previous and not agency.control.inbound(saved["id"])) != assignment:
             abort(409)
+        earlier = agency.exists("mail_launches") and one("SELECT * FROM mail_launches WHERE mid=?", saved["id"])
+        if earlier:
+            if earlier["fingerprint"] != fingerprint:
+                abort(409)
+            return mail_launch.receipt(earlier)
+        if launch:
+            abort(409)
         return dict(id=saved["id"])
     mid = query("INSERT INTO messages(sender,recipient,subject,body,thread,sent,nonce) "
                 "VALUES(?,?,?,?,?,?,?)", g.me, to, subject, body, root, now(), nonce).lastrowid
     if not root:
         query("UPDATE messages SET thread=? WHERE id=?", mid, mid)
+    elif prev["recipient"] == g.me:
+        mail_progress.reply(query, prev["id"], now())
+    if launch:
+        return launch_letter(mid,to,subject,body,actor,fingerprint),201
     if assignment:
         agency.start(mid,to,root or mid,subject,body)
     elif not root:

@@ -55,9 +55,12 @@ def audit(data, environment="text"):
                 ready=ready,devices=rows,paused=data["fleet"]["paused"])
 
 
-def submit(call, spec, target=0, nonce=None):
+def submit(call, spec, target=0, nonce=None, message_id=None):
     collab.validate(spec)
     payload=dict(spec=spec,target=target,nonce=nonce or str(uuid.uuid4()))
+    if message_id is not None:
+        collab.require(bool(target), "Pin the recipient connection to link an outgoing letter")
+        payload["message_id"]=message_id
     if not target:
         check=audit(call("state"),spec["environment"])
         if not check["ready"]:

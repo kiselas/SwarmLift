@@ -228,7 +228,7 @@ const path=require('node:path');
   await page.locator('[data-act="assign:4"]').click();
   await page.locator('#compose [name=subject]').fill('План новой страницы');
   await page.locator('#compose [name=body]').fill('Собери план и проверь ограничения');
-  await page.locator('#compose [type=submit]').click();
+  await page.locator('#compose [type=submit]:visible').click();
   await page.waitForSelector('[data-act="trace:70"]');
   await page.waitForSelector('#toast',{state:'hidden',timeout:8500});
   for(const width of [1280,390,320]){

@@ -19,6 +19,9 @@ class ReleaseTest(unittest.TestCase):
                 dest = Path(tmp) / str(i)
                 hosted = origin == release.KISEL
                 release.build(dest, origin, hosted)
+                for module in ("mail_launch.py","mail_progress.py","session_hub.py","usage_limits.py",
+                               "static/sessions.js","static/sessions.css"):
+                    self.assertTrue((dest / module).is_file())
                 self.assertEqual((dest / "kisel-portal.enabled").exists(), hosted)
                 self.assertEqual('data-portal="kisel"' in (dest / "static/index.html").read_text(encoding="utf-8"), hosted)
                 client = runpy.run_path(str(dest / "agent.py"))
@@ -28,6 +31,7 @@ class ReleaseTest(unittest.TestCase):
                 with ZipFile(dest / "chat.zip") as z:
                     self.assertEqual(z.read("agent.py"), (dest / "agent.py").read_bytes())
                     self.assertNotIn("server.py", z.namelist())
+                    self.assertTrue({"usage_limits.py","claude_sessions.py","harnesses.py"} <= set(z.namelist()))
             self.assertEqual(len(stores), 4)
             self.assertIn(Path.home() / ".swarmlift", stores)
 

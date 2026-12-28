@@ -6,8 +6,11 @@ import secrets
 from flask import abort, g
 
 import collab
+import mail_progress
+import mail_launch
 from agency import Agency
 from fleet import PRESETS, DEFAULT, KINDS, CODE, block, score
+from session_hub import SessionHub
 
 MAX_TRIES = 5
 EXPERTS = {
@@ -69,7 +72,8 @@ def validate_rules(rules):
         abort(400)
 
 
-def mount(app, api, query, one, many, devices, admin, number, now, guides):
+def mount(app, api, query, one, many, devices, admin, number, now, guides, field):
+    sessions = SessionHub(now)
     def ready():
         return bool(one("SELECT 1 FROM sqlite_master WHERE name='device_rules' AND type='table'"))
 
@@ -189,7 +193,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         return rows
 
     def occupied():
-        return {r[0] for r in query("SELECT machine FROM jobs WHERE status='running' AND expires>?", now())}
+        return sessions.busy() | {r[0] for r in query("SELECT machine FROM jobs WHERE status='running' AND expires>?", now())}
 
     def queue_hint(machine, report):
         if not ready():
@@ -228,7 +232,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             if pool.get(str(d["connection"])) != d["machine"]:
                 return "target"
             step = agency.step(job["id"]) if task["sender"]==0 else None
-            coordinator = step["coordinator"] if step else task["sender"]
+            launch = mail_launch.find(one,exists,job["id"]) if not step and not task["sender"] else None
+            coordinator = (step or launch)["coordinator"] if step or launch else task["sender"]
             if coordinator != t.get("coordinator") or not t.get("claude_ready"):
                 return "partner"
             sender = one("""SELECT r.rules,r.machine FROM device_rules r JOIN hardware h
@@ -379,6 +384,19 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
               AND id NOT IN (SELECT job FROM collaboration)""")
         return dict(id=enqueue(creator, nonce, kind, src, priority, review))
 
+    def launch_letter(mid, to, subject, body, actor, fingerprint):
+        if actor:
+            credential()
+        ensure()
+        if paused() or agency.managed(to):
+            abort(409)
+        device, job = mail_launch.schedule(query,one,enqueue,decorate(devices()),mid,to,
+                                           subject,body,g.data,actor,fingerprint)
+        # Check the same eligibility as job_pull inside the message transaction.
+        if reason(device,job,occupied()):
+            abort(409)
+        return dict(id=mid,job=job["id"],queued=True)
+
     @app.post(api + "/delegate")
     def delegate():
         credential()
@@ -389,7 +407,7 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                        and d["policy"]["submit"]), None)
         if not sender:
             abort(403)
-        if set(g.data) != {"nonce","spec","target"}:
+        if set(g.data) - {"message_id"} != {"nonce","spec","target"} or ("message_id" in g.data and not g.data["target"]):
             abort(400)
         spec, target, nonce = g.data["spec"], g.data["target"], g.data["nonce"]
         if (type(target) is not int or target < 0 or target >= 2**53 or not isinstance(nonce,str)
@@ -445,6 +463,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             query("""INSERT INTO collaboration(job,batch,target,installation,sender,fingerprint,request)
                   VALUES(?,?,?,?,?,?,?)""",job,batch,chosen["connection"],chosen["machine"],creator,
                   signature,collab.encode(collab.packet(spec,index)))
+        if "message_id" in g.data:
+            mail_progress.link(query,one,number(g.data["message_id"]),target,batch)
         return dict(batch=batch,target=choices[0][0]["connection"],snapshot=collab.digest(spec["files"]))
 
     @app.get(api + "/delegations/receipt/<nonce>")
@@ -517,6 +537,8 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
             abort(400)
         n = query(f"""UPDATE jobs SET status='cancelled',lease=NULL WHERE status IN {ACTIVE}
                   AND id IN (SELECT job FROM collaboration WHERE sender=? AND batch=?)""",g.user["id"],batch)
+        if n.rowcount and exists("message_work"):
+            mail_progress.settle(query, one, batch, now())
         return dict(cancelled=n.rowcount)
 
     @app.post(api + "/job-cancel")
@@ -529,6 +551,10 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         if not query(f"UPDATE jobs SET status='cancelled',lease=NULL WHERE id=? AND status IN {ACTIVE}",
                      number(g.data.get("id"))).rowcount:
             abort(409)
+        if exists("message_work"):
+            link = one("SELECT batch FROM collaboration WHERE job=?",g.data["id"])
+            if link:
+                mail_progress.settle(query,one,link[0],now())
         return dict(ok=True)
 
     @app.post(api + "/job-pull")
@@ -554,7 +580,13 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
                 payload["parent"] = dict(one("SELECT kind,status FROM jobs WHERE id=?", job["parent"]))
             if job["kind"] == "collaborate":
                 task = one("SELECT * FROM collaboration WHERE job=?", job["id"])
+                if exists("message_work"):
+                    query("UPDATE message_work SET started=COALESCE(started,?) WHERE batch=?",now(),task["batch"])
                 payload.update(request=json.loads(task["request"]), sender=task["sender"], batch=task["batch"])
+                launch = mail_launch.find(one,exists,job["id"])
+                if launch:
+                    payload["sender"] = launch["coordinator"]
+                    query("UPDATE messages SET read=COALESCE(read,?) WHERE id=?",now(),launch["mid"])
                 role = roster(d)[1][job["source"]]
                 query("UPDATE job_routes SET expert=? WHERE job=?", role["title"], job["id"])
                 payload["request"]["expert"] = dict(mode=job["source"], title=role["title"],
@@ -629,6 +661,11 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
         query("UPDATE jobs SET status=?,lease=NULL,expires=NULL,result=? WHERE id=?",
               status, json.dumps(result,ensure_ascii=False), job["id"])
         if job["kind"] == "collaborate":
+            if exists("message_work"):
+                mail_progress.settle(query,one,task["batch"],now())
+            launch = mail_launch.find(one,exists,job["id"])
+            if launch and status=="done":
+                mail_launch.respond(query,one,launch,answer,now())
             agency.finish(job["id"], status, answer if status=="done" else None,
                           result["summary"] if status=="failed" else None, g.data.get("usage"))
         if job["review"] and status in ("done","failed"):
@@ -637,4 +674,5 @@ def mount(app, api, query, one, many, devices, admin, number, now, guides):
 
     agency = Agency(app, api, query, one, many, exists, now, admin, number, ensure,
                     lambda: decorate(devices()), enqueue)
-    return overview, queue_hint, agency
+    sessions.mount(app, api, lambda: decorate(devices()), credential, admin, paused, occupied, field)
+    return overview, queue_hint, agency, launch_letter

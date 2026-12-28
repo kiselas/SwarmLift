@@ -267,6 +267,19 @@ def publish(profile, enable=False, run=True):
         except (KeyError, OSError, TypeError, ValueError):
             # Keep monitoring and job delivery working. Retry unconfirmed downloads next tick.
             pass
+    if not enable and marker.with_suffix(".sessions.json").is_file():
+        import harnesses
+        try:
+            harnesses.sync(profile, token, config, claim=run)
+        except (*harnesses.FAILURES, worker.Stop):
+            # Optional bridge failures must not break mail, telemetry or job dispatch.
+            pass
+    if not enable and run and marker.with_suffix(".limits.json").exists():
+        import usage_limits
+        try:
+            usage_limits.publish(profile,token)
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):
+            pass
     if not enable and config and run and report.get("offers") and receipt.get("pull", True):
         worker.poll(profile, token, config)
 
@@ -283,6 +296,8 @@ def main():
         import worker
         worker.config_path(args.profile).unlink(missing_ok=True)
         marker = consent(args.profile)
+        marker.with_suffix(".sessions.json").unlink(missing_ok=True)
+        marker.with_suffix(".limits.json").unlink(missing_ok=True)
         if marker.exists():
             identity = marker.read_text()
             marker.unlink()
