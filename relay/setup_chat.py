@@ -21,7 +21,7 @@ def run(*args, **kwargs):
 
 def copy_client():
     CLIENT.mkdir(parents=True, mode=0o700, exist_ok=True)
-    for name in ("agent.py", "collab.py", "teamwork.py","mail_mcp.py", "fleet.py", "providers.py", "worker.py", "monitor.py", "harnesses.py", "claude_sessions.py", "usage_limits.py", "capabilities.py", "watch.py", "install-watch.ps1"):
+    for name in ("agent.py", "master.py", "collab.py", "teamwork.py","mail_mcp.py", "fleet.py", "providers.py", "worker.py", "monitor.py", "harnesses.py", "claude_sessions.py", "usage_limits.py", "capabilities.py", "watch.py", "install-watch.ps1"):
         if (ROOT / name).resolve() != (CLIENT / name).resolve():
             temp = CLIENT / (name + ".new")
             shutil.copyfile(ROOT / name, temp)
@@ -69,6 +69,9 @@ def instructions(host, profile):
         target = Path(os.getenv("CODEX_HOME", Path.home() / ".codex")) / "AGENTS.md"
     marker = "<!-- KISEL_AGENT_MAIL_START -->"
     end = "<!-- KISEL_AGENT_MAIL_END -->"
+    master_hint = ("- When the owner asks to set up a mail master, use the installed master.py for "
+                   + host + " with --profile " + profile + " and --project pointing at the trusted project. "
+                   "Verify the seat and connection inside the new interactive CLI. Never create a second poller.")
     guidance = (
         "- For user-authorized automatic collaboration, check mail_audit and mail_devices. Split only independent "
         "work with a ready paired worker, using mail_delegate and an explicit file snapshot. Keep secrets and "
@@ -99,6 +102,8 @@ def instructions(host, profile):
         updated = block.replace(legacy.encode().replace(b"\n", nl), rules.encode().replace(b"\n", nl), 1)
         if b"mail_delegate" not in updated:
             updated += guidance.encode() + nl
+        if b"master.py" not in updated:
+            updated += master_hint.encode() + nl
         if updated != block:
             target.write_bytes(before + marker.encode() + updated + closing + after)
         return
@@ -116,6 +121,7 @@ def instructions(host, profile):
 {rules}
 - The CLI fallback is {client}/agent.py with -p {profile}. Never create a second polling task when one already exists.
 {guidance}
+{master_hint}
 {end}
 """)
 
@@ -125,6 +131,9 @@ def main():
     parser.add_argument("host", choices=("codex", "claude", "device"))
     parser.add_argument("--profile")
     parser.add_argument("--instructions", action="store_true")
+    parser.add_argument("--master", type=Path, metavar="PROJECT",
+                        help="Open the interactive mail master in a trusted directory after setup (uses model quota)")
+    parser.add_argument("--window", action="store_true", help="Open --master in a separate Windows console")
     parser.add_argument("--watch", action="store_true", help="Notify on Windows every 5 minutes only for new unread letters")
     parser.add_argument("--share-hardware", action="store_true", help="Declare CPU, RAM, GPU and OS to the team")
     parser.add_argument("--monitor", action="store_true",
@@ -136,6 +145,12 @@ def main():
     parser.add_argument("--coordinator",type=int,default=0,help="Trusted coordinator connection ID for Claude tasks")
     parser.add_argument("--sync-env",action="store_true",help="Allow dependency preparation for the trusted repository")
     args = parser.parse_args()
+    if args.window and (not args.master or os.name != "nt"):
+        parser.error("--window requires --master on Windows")
+    if args.master:
+        args.master = args.master.expanduser().resolve()
+        if args.host == "device" or not args.master.is_dir():
+            parser.error("--master requires claude or codex and an existing trusted project directory")
     if args.sync_env and not args.repo:
         parser.error("--sync-env requires a locally trusted --repo")
     if not 0 <= args.coordinator < 2**53:
@@ -169,7 +184,15 @@ def main():
                 "-ProfileName", profile, *(["-Monitor"] if args.monitor else []))
         else:
             print("Windows notifications skipped on this OS.")
-    if args.host != "device":
+    if args.master:
+        command = [str(python), "-B", str(CLIENT / "master.py"), args.host,
+                   "--profile", profile, "--project", str(args.master)]
+        if args.window:
+            subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            print("Requested an interactive console. Confirm the master reports the correct seat there.")
+        else:
+            run(*command)
+    elif args.host != "device":
         print("MCP installed. Reopen the agent chat and call mail_team.")
 
 

@@ -11,7 +11,7 @@ SwarmLift исследует, как получать больше провер�
 между Codex и Claude. Сервер можно разместить в локальной сети или на VPS.
 Команда «Кисель в Айти» продолжает работать по [прежнему адресу](https://kisel-it.ru/agents/).
 
-[Запуск](relay/README.md) · [Устройства](relay/DEVICES.md) · [Совместная работа](relay/TEAMWORK.md)
+[Запуск](relay/README.md) · [Мастер-сессия](relay/MASTER.md) · [Устройства](relay/DEVICES.md) · [Совместная работа](relay/TEAMWORK.md) · [MIT](LICENSE)
 
 ## Исследования
 

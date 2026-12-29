@@ -41,6 +41,7 @@ def build(dest, origin, portal=False):
         raise ValueError("Use --kisel-portal only for the hosted Kisel IT origin")
     dest.mkdir(parents=True, exist_ok=False)
     (dest / "static").mkdir()
+    shutil.copyfile(ROOT.parent / "LICENSE", dest / "LICENSE")
     for name in ("server.py", "agency.py", "control.py", "events.py", "insights.py", "team_guides.py", "collab.py", "dispatcher.py", "fleet.py", "capabilities.py",
                  "session_hub.py", "usage_limits.py", "mail_progress.py", "mail_launch.py", "attention.py",
                  "static/attention.js", "static/attention.css", "static/sessions.js", "static/sessions.css",

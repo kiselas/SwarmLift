@@ -31,9 +31,10 @@ class ReleaseTest(unittest.TestCase):
                     self.assertTrue((dest / file).is_file())
                 stores.add(client["STORE"])
                 with ZipFile(dest / "chat.zip") as z:
+                    self.assertEqual(z.read("LICENSE"), (dest / "LICENSE").read_bytes())
                     self.assertEqual(z.read("agent.py"), (dest / "agent.py").read_bytes())
                     self.assertNotIn("server.py", z.namelist())
-                    self.assertTrue({"usage_limits.py","claude_sessions.py","harnesses.py"} <= set(z.namelist()))
+                    self.assertTrue({"usage_limits.py","claude_sessions.py","harnesses.py","master.py","MASTER.md"} <= set(z.namelist()))
             self.assertEqual(len(stores), 4)
             self.assertIn(Path.home() / ".swarmlift", stores)
 
